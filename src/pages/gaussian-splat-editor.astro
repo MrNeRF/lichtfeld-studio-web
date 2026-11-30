@@ -3,8 +3,8 @@
  * gaussian-splat-editor.astro
  *
  * Landing page for editing existing Gaussian Splats: selecting and deleting
- * splats, floater cleanup, cropping, alignment, file formats, and the editing
- * tutorial series. Screenshots are stills from that series.
+ * splats, floater cleanup, cropping, scaling and alignment, file formats, and
+ * the editing tutorial series. Screenshots are stills from those videos.
  */
 import Layout from "@/layouts/Layout.astro";
 import Screenshot from "@/components/Screenshot.astro";
@@ -161,6 +161,36 @@ const composeTools = [
   },
 ];
 
+/** The Align Models first look; its stills illustrate the scale and align section. */
+const ALIGN_VIDEO_ID = "UCkxGCzLODY";
+
+const alignSteps = [
+  {
+    title: "Scale distance",
+    name: "scale-distance",
+    alt: "The scale distance tool measuring the height of a climbing rock between two points, with 2 entered as the target distance",
+    html: "Give a model real-world units. Select it, pick the scale distance tool in the left toolbar and click two points whose distance you know, such as the bottom and top of a 2 m rock. Type that distance in <strong>Set distance</strong> and choose <strong>Confirm scale</strong>. Entered in meters, one scene unit becomes one meter.",
+  },
+  {
+    title: "Matching points",
+    name: "align-points",
+    alt: "Align Models in split view: the reference model on the left and the moving model on the right, each with point 3 on the same climbing rock",
+    html: "Select both models, right-click the one that should stay in place and choose <strong>Align Models</strong>. The view splits into that reference on the left and the moving model on the right. Click a detail in one, then the same detail in the other: at least three pairs, spread out and not in a line.",
+  },
+  {
+    title: "Preview and apply",
+    name: "align-preview",
+    alt: "The alignment preview with a split slider across the climbing rock; the reference on the left continues in the moving model on the right",
+    html: "<strong>Preview alignment</strong> moves, rotates and scales the moving model onto the reference. Drag the split slider to check the overlap and read the RMS error between the pairs in scene units. Adjust or add pairs until it fits, then apply. The models stay separate, so you can clean up the overlap with the selection tools.",
+  },
+  {
+    title: "Compare two scans",
+    name: "align-compare",
+    alt: "Split view of two aligned scans of the same square: summer with hammocks on the left, winter on the right",
+    html: "Align two scans of the same place taken months apart, then press <kbd>V</kbd> with both visible. Split view shows each model on one side of the same viewpoint, here summer on the left and winter on the right.",
+  },
+];
+
 const openFormats = ["PLY", "SOG", "SSOG", "SPZ", "GLB", "RAD", "USD", "USDA", "USDC", "USDZ"];
 const exportFormats = [
   "PLY",
@@ -248,7 +278,7 @@ const tutorials: Tutorial[] = [
     text: "Projects, export formats, the HTML viewer and the online gallery.",
   },
   {
-    id: "UCkxGCzLODY",
+    id: ALIGN_VIDEO_ID,
     title: "Align Models",
     duration: "7:29",
     seconds: 449,
@@ -590,6 +620,50 @@ const tutorialSchema = {
             ))
           }
         </ul>
+      </section>
+
+      <section id="align" class="shell editor-section rule-top" aria-labelledby="align-heading">
+        <div class="section-head">
+          <div>
+            <p class="kicker">Scale and align</p>
+            <h2 id="align-heading" class="section-title">Give splats a real scale and line them up</h2>
+            <p class="section-copy mt-3">
+              Set a model's scale from one known distance, then align separately trained models with matching points:
+              join several captures into one larger scene, or line up two scans of the same place to compare them.
+            </p>
+          </div>
+          <a
+            class="section-link"
+            href={`https://www.youtube.com/watch?v=${ALIGN_VIDEO_ID}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+            data-analytics-prop-placement="editor_align"
+            data-analytics-prop-target="youtube_first_look_align_models"
+          >
+            Watch the first look
+          </a>
+        </div>
+
+        <ol class="editor-compose">
+          {
+            alignSteps.map((step) => (
+              <li class="editor-tool">
+                <Screenshot
+                  class="editor-shot"
+                  src={shot(step.name)}
+                  widths={[800, 1440]}
+                  width={1440}
+                  height={900}
+                  sizes="(max-width: 767.98px) 100vw, 580px"
+                  alt={step.alt}
+                />
+                <h3 class="editor-tool__title">{step.title}</h3>
+                <p class="editor-tool__desc" set:html={step.html} />
+              </li>
+            ))
+          }
+        </ol>
       </section>
 
       <section id="formats" class="shell editor-section rule-top" aria-labelledby="formats-heading">

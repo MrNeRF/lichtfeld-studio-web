@@ -168,24 +168,37 @@ const alignSteps = [
   {
     title: "Scale distance",
     name: "scale-distance",
+    widths: [800, 1440],
+    width: 1440,
+    height: 900,
     alt: "The scale distance tool measuring the height of a climbing rock between two points, with 2 entered as the target distance",
     html: "Give a model real-world units. Select it, pick the scale distance tool in the left toolbar and click two points whose distance you know, such as the bottom and top of a 2 m rock. Type that distance in <strong>Set distance</strong> and choose <strong>Confirm scale</strong>. Entered in meters, one scene unit becomes one meter.",
   },
   {
     title: "Matching points",
     name: "align-points",
-    alt: "Align Models in split view: the reference model on the left and the moving model on the right, each with point 3 on the same climbing rock",
-    html: "Select both models, right-click the one that should stay in place and choose <strong>Align Models</strong>. The view splits into that reference on the left and the moving model on the right. Click a detail in one, then the same detail in the other: at least three pairs, spread out and not in a line.",
+    // A magnified close-up: the app's pair markers are too small to read in a full-frame still.
+    widths: [640, 960],
+    width: 960,
+    height: 600,
+    alt: "Close-up of Align Models split view: the same platform corner in the winter reference on the left and the summer moving model on the right, each marked with the blue ring of pair 1",
+    html: "Select both models, right-click the one that should stay in place and choose <strong>Align Models</strong>. The view splits into that reference on the left and the moving model on the right. Click a detail in one, then the same detail in the other, such as the corner of this platform: both get the same numbered ring. Place at least three pairs, spread out and not in a line.",
   },
   {
     title: "Preview and apply",
     name: "align-preview",
+    widths: [800, 1440],
+    width: 1440,
+    height: 900,
     alt: "The alignment preview with a split slider across the climbing rock; the reference on the left continues in the moving model on the right",
     html: "<strong>Preview alignment</strong> moves, rotates and scales the moving model onto the reference. Drag the split slider to check the overlap and read the RMS error between the pairs in scene units. Adjust or add pairs until it fits, then apply. The models stay separate, so you can clean up the overlap with the selection tools.",
   },
   {
     title: "Compare two scans",
     name: "align-compare",
+    widths: [800, 1440],
+    width: 1440,
+    height: 900,
     alt: "Split view of two aligned scans of the same square: summer with hammocks on the left, winter on the right",
     html: "Align two scans of the same place taken months apart, then press <kbd>V</kbd> with both visible. Split view shows each model on one side of the same viewpoint, here summer on the left and winter on the right.",
   },
@@ -652,9 +665,9 @@ const tutorialSchema = {
                 <Screenshot
                   class="editor-shot"
                   src={shot(step.name)}
-                  widths={[800, 1440]}
-                  width={1440}
-                  height={900}
+                  widths={step.widths as [number, number]}
+                  width={step.width}
+                  height={step.height}
                   sizes="(max-width: 767.98px) 100vw, 580px"
                   alt={step.alt}
                 />

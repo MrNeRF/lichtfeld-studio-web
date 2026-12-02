@@ -1,0 +1,43 @@
+{
+  "id": "community:splatpipe",
+  "namespace": "community",
+  "name": "splatpipe",
+  "displayName": "SplatPipe 4DGS",
+  "summary": "Train moving (4D) Gaussian splats from 1 to 30 cameras inside LichtFeld, and scenes sent from the SplatPipe app, watching every stage live.",
+  "description": "SplatPipe turns multi-camera video into a moving (4D) Gaussian splat without leaving LichtFeld Studio. Scene setup lines the cameras up in time (timestamps, sound or motion), solves them with COLMAP and trains a starting splat in the LichtFeld window; calibrated captures (EasyMocap / ENeRF layout) import directly. Training runs LichtFeld moment by moment, then SplatPipe's spacetime trainer, where every splat has its own moment, lifetime and motion, and which can learn a timing correction per camera for cameras that weren't started together. A focus box around the subject (found automatically or drawn in the scene) sends spare splats and focus steps to where things move: a 3-second, 20-camera clip trains in about 15 minutes on an 8 GB RTX 4060 Ti. Both stages stream into the External training panel, every setting is a panel control, results play back as a PLY sequence and export to a compact web format. With the SplatPipe app, LichtFeld also trains the 3D scenes the app solved from one video (snapshots, pan videos, live status shown in the app) and the 4D jobs started from the app. Every action is also an MCP capability (plugin_invoke). Needs an NVIDIA GPU; gsplat compiles its CUDA kernels on first use (CUDA toolkit + C++ compiler).",
+  "author": "Azhar Amir Kimanje",
+  "latestVersion": "0.2.0",
+  "lichtfeldVersion": ">=0.5.0",
+  "pluginApi": ">=1,<2",
+  "requiredFeatures": [],
+  "downloads": 0,
+  "keywords": [
+    "4dgs",
+    "3dgs",
+    "dynamic",
+    "multi-camera",
+    "video",
+    "camera-sync",
+    "spacetime",
+    "gaussian-splatting",
+    "focus-box",
+    "mcp"
+  ],
+  "repository": "https://github.com/kimanjea/lichtfeld-splatpipe-plugin",
+  "versions": [
+    {
+      "version": "0.2.0",
+      "pluginApi": ">=1,<2",
+      "lichtfeldVersion": ">=0.5.0",
+      "requiredFeatures": [],
+      "dependencies": [
+        "torch==2.11.0",
+        "gsplat==1.5.3",
+        "numpy>=1.26",
+        "pillow>=10.0",
+        "scipy>=1.11"
+      ],
+      "gitRef": "main"
+    }
+  ]
+}

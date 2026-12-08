@@ -2,11 +2,11 @@
   "id": "community:spacemouse",
   "namespace": "community",
   "name": "spacemouse",
-  "displayName": "SpaceMouse Navigator",
+  "displayName": "SpaceMouse",
   "summary": "Pan, dolly, and rotate the LichtFeld viewport together with a 3Dconnexion SpaceMouse on Windows.",
-  "description": "Orbit around the viewport pivot or fly through a scene using six-axis input. Adjust translation and rotation speeds, invert individual axes, or lock roll to the project's up axis. The camera follows the cap directly and stops when centered. Requires Windows x64 and the 3DxWare driver. Tested with the SpaceMouse Enterprise; other models are unverified.",
+  "description": "Orbit or fly through a scene with six-axis input and optional roll lock. Open the SpaceMouse tab and focus the viewport: 3DxWare connects automatically without using the Gamepad picker. The panel shows connection status and offers Reconnect. Requires Windows x64 and 3DxWare. Tested with SpaceMouse Enterprise; other models are unverified.",
   "author": "tomhalpin8",
-  "latestVersion": "0.5.0",
+  "latestVersion": "0.5.1",
   "lichtfeldVersion": ">=0.5.4.3",
   "pluginApi": ">=1,<2",
   "requiredFeatures": [],
@@ -14,6 +14,14 @@
   "keywords": ["spacemouse", "3dconnexion", "navigation", "viewport", "6dof", "windows"],
   "repository": "https://github.com/tomhalpin8/LichtFeld-SpaceMouse-Plugin",
   "versions": [
+    {
+      "version": "0.5.1",
+      "pluginApi": ">=1,<2",
+      "lichtfeldVersion": ">=0.5.4.3",
+      "requiredFeatures": [],
+      "dependencies": [],
+      "gitRef": "cbb76a92011c3d42c21371e5c4fef0a8dc073f77"
+    },
     {
       "version": "0.5.0",
       "pluginApi": ">=1,<2",

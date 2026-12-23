@@ -1,0 +1,43 @@
+{
+  "id": "community:lichtfeld_capture_bridge",
+  "namespace": "community",
+  "name": "lichtfeld_capture_bridge",
+  "displayName": "Capture Bridge",
+  "summary": "Turn photos, videos and 360° captures into COLMAP datasets for 3DGS training in LichtFeld Studio.",
+  "description": "Reconstruct with Studio SLAM, LoopMap or VGGT-Omega, then inspect camera poses and colored points before training. Includes a seam-aware mode for original GoPro MAX2 footage. LoopMap, VGGT-Omega and their outputs are for noncommercial research only. These models require a separate local CUDA environment and approved checkpoints. Studio SLAM works without Meta checkpoints. Tested on Linux. Windows is untested.",
+  "author": "KuoFengYuan",
+  "latestVersion": "0.1.0",
+  "lichtfeldVersion": ">=0.5.5.dev0",
+  "pluginApi": ">=1,<2",
+  "requiredFeatures": [
+    "panels.v1",
+    "capabilities.v1"
+  ],
+  "downloads": 0,
+  "keywords": [
+    "capture bridge",
+    "colmap",
+    "loopmap",
+    "vggt-omega",
+    "slam",
+    "360",
+    "gopro",
+    "max2",
+    "video",
+    "3dgs"
+  ],
+  "repository": "https://github.com/KuoFengYuan/lichtfeld-capture-bridge",
+  "versions": [
+    {
+      "version": "0.1.0",
+      "lichtfeldVersion": ">=0.5.5.dev0",
+      "pluginApi": ">=1,<2",
+      "requiredFeatures": [
+        "panels.v1",
+        "capabilities.v1"
+      ],
+      "dependencies": [],
+      "gitRef": "da29009dcbc0291198b9eedb451d27e50621cfec"
+    }
+  ]
+}

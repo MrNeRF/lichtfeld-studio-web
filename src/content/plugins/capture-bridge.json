@@ -3,10 +3,10 @@
   "namespace": "community",
   "name": "lichtfeld_capture_bridge",
   "displayName": "Capture Bridge",
-  "summary": "Turn photos, videos and 360° captures into COLMAP datasets for 3DGS training in LichtFeld Studio.",
-  "description": "Reconstruct with Studio SLAM, LoopMap or VGGT-Omega, then inspect camera poses and colored points before training. Includes a seam-aware mode for original GoPro MAX2 footage. LoopMap, VGGT-Omega and their outputs are for noncommercial research only. These models require a separate local CUDA environment and approved checkpoints. Studio SLAM works without Meta checkpoints. Tested on Linux. Windows is untested.",
+  "summary": "Build COLMAP datasets for 3DGS from photos, video or 360° footage. Preview cameras and colored points in LichtFeld Studio.",
+  "description": "LoopMap and VGGT-Omega align overlapping batches of ordered photos or video frames. They choose a batch size based on free GPU memory, retry smaller batches when memory runs out and reuse cached results. You can refine camera poses with COLMAP before training. A seam avoidance mode is available for original GoPro MAX2 footage. Both models require a separate CUDA environment and approved checkpoints. The models and their outputs are for noncommercial research only. Studio SLAM works without Meta checkpoints. The LoopMap workflow was tested on Windows and Linux.",
   "author": "KuoFengYuan",
-  "latestVersion": "0.1.0",
+  "latestVersion": "0.2.0",
   "lichtfeldVersion": ">=0.5.5.dev0",
   "pluginApi": ">=1,<2",
   "requiredFeatures": [
@@ -29,7 +29,7 @@
   "repository": "https://github.com/KuoFengYuan/lichtfeld-capture-bridge",
   "versions": [
     {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "lichtfeldVersion": ">=0.5.5.dev0",
       "pluginApi": ">=1,<2",
       "requiredFeatures": [
@@ -38,6 +38,17 @@
       ],
       "dependencies": [],
       "gitRef": "main"
+    },
+    {
+      "version": "0.1.0",
+      "lichtfeldVersion": ">=0.5.5.dev0",
+      "pluginApi": ">=1,<2",
+      "requiredFeatures": [
+        "panels.v1",
+        "capabilities.v1"
+      ],
+      "dependencies": [],
+      "gitRef": "v0.1.0"
     }
   ]
 }

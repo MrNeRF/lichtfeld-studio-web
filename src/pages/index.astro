@@ -5,22 +5,25 @@
  * Homepage for LichtFeld Studio website.
  * Features:
  * - Interactive 3D Gaussian Splatting demo in the hero section
- * - Workflow overview section
+ * - Newest release, splat editor, workflow and specs (src/components/home)
+ * - Latest posts, FAQ, community, sponsors and download options
  */
 import { getCollection } from "astro:content";
 import Layout from "@/layouts/Layout.astro";
-import { SITE } from "@/config/site.config";
+import { SITE, SOFTWARE_APP } from "@/config/site.config";
 import core11Logo from "@/assets/core11-logo.svg";
 import tersusLogo from "@/assets/tersus-logo.svg";
 import tersusLogoDark from "@/assets/tersus-logo-dark.svg";
 import volingaLogo from "@/assets/volinga-logo.svg";
 import volingaLogoDark from "@/assets/volinga-logo-dark.svg";
-import gaussianSplatKingLogo from "@/assets/gaussian-splatking-logo.jpg";
 
 import Splat from "@/components/Splat.astro";
-import VideoFacade from "@/components/VideoFacade.astro";
-import Screenshot from "@/components/Screenshot.astro";
 import BlogCard from "@/components/BlogCard.astro";
+import HomeEditor from "@/components/home/HomeEditor.astro";
+import HomeRelease from "@/components/home/HomeRelease.astro";
+import HomeSpecs from "@/components/home/HomeSpecs.astro";
+import HomeWorkflow from "@/components/home/HomeWorkflow.astro";
+import SectionKicker from "@/components/home/SectionKicker.astro";
 import { HOMEPAGE_MIN_VIEWPORT_VISIBILITY_FOR_RENDER } from "@/constants/splat-viewer";
 import { ANALYTICS_EVENTS } from "@/utils/analytics";
 import { withBase } from "@/utils/navigation";
@@ -29,16 +32,12 @@ import { getContributors, getLatestRelease, getRepoStats } from "@/services/gith
 // Centralized external links (avoid magic strings):
 import {
   DISCORD_URL,
-  EDITING_PLAYLIST_URL,
-  GAUSSIAN_SPLATKING_APP_STORE_URL,
   GITHUB_REPO_URL,
+  GITHUB_WIKI_URL,
   LICHTFELD_PORTAL_URL,
-  TOUR_VIDEO_ID,
-  TOUR_VIDEO_TITLE,
-  TOUR_VIDEO_WATCH_URL,
+  LICHTFELD_SIGNUP_URL,
   TERSUS_URL,
   VOLINGA_URL,
-  YOUTUBE_CHANNEL_URL,
 } from "@/constants/project";
 
 const base = import.meta.env.BASE_URL;
@@ -62,14 +61,26 @@ const [latestRelease, contributors, repoStats] = await Promise.all([
   getRepoStats(),
 ]);
 
-const latestPosts = (await getCollection("blog"))
+// Notes and previews of earlier releases are out of date once a new one ships,
+// so only the newest release note is eligible here. The blog lists them all.
+const publishedPosts = (await getCollection("blog"))
   .filter((post) => !post.data.draft)
-  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
+  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+const newestRelease = publishedPosts.find((post) => post.data.category === "Release Notes");
+const latestPosts = publishedPosts
+  .filter(
+    (post) =>
+      post === newestRelease ||
+      !newestRelease ||
+      post.data.date > newestRelease.data.date ||
+      !["Release Notes", "Preview"].includes(post.data.category),
+  )
   .slice(0, 2);
 
 const compactNumber = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
 const stableWindowsVersion = latestRelease ? `v${latestRelease.version}` : "Latest build";
+const windowsPrice = `$${SOFTWARE_APP.offers.price}`;
 
 type TrustStat = { value: string; label: string; href: string; external?: boolean };
 const trustStats: TrustStat[] = [
@@ -156,35 +167,6 @@ const sponsorWallGroups: Array<{ label: string; sponsors: SponsorWallEntry[] }> 
   },
 ];
 const heroProofItems = ["Native 3DGS training", "Splat editing", "Python + MCP", "Windows & Linux", "GPLv3"];
-const workflowSteps = [
-  {
-    title: "Train on a native core",
-    description:
-      "Run 3DGS pipelines on a C++23 and CUDA foundation with save-and-resume built into the same desktop workflow.",
-    link: { href: ROUTES.docs, label: "Read the docs" },
-  },
-  {
-    title: "Edit in context",
-    description: "Brush, lasso, polygon, crop, align, and compose splats while working against the live scene.",
-    link: { href: ROUTES.editor, label: "Explore the editing tools" },
-  },
-  {
-    title: "Automate the workflow",
-    description:
-      "Use Python plugins and MCP endpoints to build custom panels, operators, batch tools, and external workflows.",
-    link: { href: ROUTES.plugins, label: "Browse plugins" },
-  },
-];
-const captureRecommendation = {
-  eyebrow: "Optional capture tip",
-  title: "Capturing on iPhone?",
-  description:
-    "Gaussian SplatKing captures 4K footage, optional LiDAR depth, and the media plus sensor data needed for reconstruction.",
-  note: "Optional, lightweight iPhone capture front end before LichtFeld Studio.",
-  highlights: ["iPhone only", "4K capture", "LiDAR-ready"],
-  href: GAUSSIAN_SPLATKING_APP_STORE_URL,
-  label: "View on the App Store",
-};
 // SEO metadata for the homepage.
 // Keywords ("3D Gaussian Splatting", "3DGS") lead the title so the homepage
 // ranks for those queries; the Seo component appends "| LichtFeld Studio".
@@ -206,31 +188,30 @@ const faqItems: FaqItem[] = [
   },
   {
     question: "Is LichtFeld Studio free?",
-    answer:
-      "LichtFeld Studio is open source under the GPLv3 license, so you can always build it for free from source on GitHub for Windows and Linux. The prebuilt Windows binary is available through the LichtFeld portal for a minimum contribution of $30, which funds ongoing development.",
-    answerHtml: `LichtFeld Studio is open source under the GPLv3 license, so you can always build it for free from source on GitHub for Windows and Linux. The prebuilt Windows binary is available through the <a href="${LICHTFELD_PORTAL_URL}" target="_blank" rel="noopener noreferrer">LichtFeld portal</a> for a minimum contribution of $30, which funds ongoing development.`,
+    answer: `LichtFeld Studio is open source under the GPLv3 license, so you can always build it for free from source on GitHub for Windows and Linux. The prebuilt Windows binary is available through the LichtFeld portal for a minimum contribution of ${windowsPrice}, which funds ongoing development.`,
+    answerHtml: `LichtFeld Studio is open source under the GPLv3 license, so you can always build it for free from source on GitHub for Windows and Linux. The prebuilt Windows binary is available through the <a href="${LICHTFELD_SIGNUP_URL}" target="_blank" rel="noopener noreferrer">LichtFeld portal</a> for a minimum contribution of ${windowsPrice}, which funds ongoing development.`,
   },
   {
-    question: "What hardware do I need to train Gaussian Splats?",
+    question: "Can I turn a video into a Gaussian Splat?",
     answer:
-      "Training runs locally on an NVIDIA GPU with compute capability 7.5 or newer and at least 8 GB of VRAM. The core is written in C++23 and CUDA for fast 3DGS training and real-time rendering.",
+      "Yes. Drop a video into LichtFeld Studio and it tracks the camera, builds the point cloud live in the viewport and hands both to training. It reads normal, fisheye and 360° video, including Insta360 and DJI recordings, and can export the result as a COLMAP dataset. Existing COLMAP datasets open directly.",
+  },
+  {
+    question: "Does it support LiDAR and 4D Gaussian Splatting?",
+    answer:
+      "Yes, since v0.5.5. Tersus MVP-S1 captures import directly, and a LiDAR training profile uses the measured geometry. Synchronized multi-camera captures train into animated 4D splats that you can play back, select and clean like any other splat.",
   },
   {
     question: "Can I edit Gaussian Splats with LichtFeld Studio?",
     answer:
-      "Yes. LichtFeld Studio is a full Gaussian Splat editor: brush, rectangle, polygon, lasso, ring, color, box and sphere selection, histogram and depth selection for floaters, crop boxes, three-point alignment, transforms and groups. Python plugins and MCP endpoints automate the same operations.",
-    answerHtml: `Yes. LichtFeld Studio is a full <a href="${ROUTES.editor}">Gaussian Splat editor</a>: brush, rectangle, polygon, lasso, ring, color, box and sphere selection, histogram and depth selection for floaters, crop boxes, three-point alignment, transforms and groups. Python plugins and MCP endpoints automate the same operations.`,
+      "Yes. LichtFeld Studio is a full Gaussian Splat editor: brush, rectangle, polygon, lasso, ring, color, box and sphere selection, histogram and depth selection for floaters, box, sphere and polygon crops, three-point alignment, transforms and groups. Python plugins and MCP endpoints automate the same operations.",
+    answerHtml: `Yes. LichtFeld Studio is a full <a href="${ROUTES.editor}">Gaussian Splat editor</a>: brush, rectangle, polygon, lasso, ring, color, box and sphere selection, histogram and depth selection for floaters, box, sphere and polygon crops, three-point alignment, transforms and groups. Python plugins and MCP endpoints automate the same operations.`,
   },
   {
     question: "How do I delete splats or remove floaters?",
     answer:
       "Open the splat with File > Import, paint over the unwanted splats with the brush selection and press Delete. For floaters, the ring selection and the histogram select large, transparent Gaussians, and the depth box limits a selection to a depth range. Ctrl+Z undoes every step.",
     answerHtml: `Open the splat with File &gt; Import, paint over the unwanted splats with the brush selection and press Delete. For floaters, the ring selection and the histogram select large, transparent Gaussians, and the depth box limits a selection to a depth range. Ctrl+Z undoes every step. The <a href="${ROUTES.editor}#delete-splats">editor guide</a> walks through it with screenshots.`,
-  },
-  {
-    question: "Which Gaussian Splat file formats are supported?",
-    answer:
-      "LichtFeld Studio opens PLY, SOG, SSOG, SPZ, GLB, RAD and USD files, so splats made in other tools can be edited directly. It exports PLY, SOG, SSOG, SPZ, GLB, RAD, OpenUSD, NuRec USDZ, COLMAP sparse and a standalone HTML viewer.",
   },
 ];
 
@@ -270,11 +251,8 @@ const faqSchema = {
     <div class="hero__content">
       <!-- Backdrop panel -->
       <div class="container content-frame px-4">
-        <div
-          class="hero__scene-cue"
-          role="note"
-          aria-label="Interactive scene. Click to switch to the next camera angle."
-        >
+        <!-- One chip for the scene's whole life: load progress first, then the click hint. -->
+        <div class="hero__scene-cue" data-state="loading">
           <span class="hero__scene-cue-label">
             <span class="hero__scene-cue-icon" aria-hidden="true">
               <svg class="bi" width="0.95em" height="0.95em">
@@ -282,14 +260,10 @@ const faqSchema = {
               </svg>
             </span>
             <span class="hero__scene-cue-copy">
-              <span class="hero__scene-cue-title">Click scene</span>
-              <span class="hero__scene-cue-subtitle">Jump to the next camera angle</span>
+              <span class="hero__scene-cue-title" role="status">Loading</span>
+              <span class="hero__scene-cue-subtitle">0%</span>
             </span>
-          </span>
-          <span class="hero__scene-cue-steps" aria-hidden="true">
-            <span class="hero__scene-cue-step"></span>
-            <span class="hero__scene-cue-step"></span>
-            <span class="hero__scene-cue-step"></span>
+            <span class="hero__scene-cue-progress" aria-hidden="true"></span>
           </span>
         </div>
 
@@ -310,10 +284,9 @@ const faqSchema = {
               <div class="hero__release-actions">
                 <a
                   class="btn btn-lg hero__release-card hero__release-card--stable"
-                  href={LICHTFELD_PORTAL_URL}
+                  href={LICHTFELD_SIGNUP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Open the LichtFeld Studio download portal for Windows binaries"
                   data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
                   data-analytics-prop-placement="home_hero"
                   data-analytics-prop-target="lichtfeld_portal"
@@ -323,19 +296,18 @@ const faqSchema = {
                       <i class="bi bi-windows"></i>
                     </span>
                     <span class="hero__release-copy">
-                      <span class="hero__release-kicker">Windows Binary</span>
+                      <span class="hero__release-kicker">Ready to run</span>
                       <span class="hero__release-title">Windows Build</span>
                       <span class="hero__release-meta">{stableWindowsVersion}</span>
                     </span>
                   </span>
-                  <span class="hero__release-pill hero__release-pill--new">New</span>
+                  <span class="hero__release-pill hero__release-pill--price">From {windowsPrice}</span>
                 </a>
                 <a
                   class="btn btn-lg hero__release-card hero__release-card--source"
                   href={GITHUB_REPO_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="View LichtFeld Studio source code on GitHub"
                   data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
                   data-analytics-prop-placement="home_hero"
                   data-analytics-prop-target="github_repo"
@@ -347,12 +319,10 @@ const faqSchema = {
                     <span class="hero__release-copy">
                       <span class="hero__release-kicker">Open Source</span>
                       <span class="hero__release-title">Source Code</span>
-                      <span class="hero__release-meta">View on GitHub</span>
+                      <span class="hero__release-meta">GPLv3 on GitHub</span>
                     </span>
                   </span>
-                  <span class="hero__release-pill hero__release-pill--license" title="GNU General Public License v3.0">
-                    GPLv3
-                  </span>
+                  <span class="hero__release-pill hero__release-pill--license">Free</span>
                 </a>
               </div>
               <div class="hero__text-links">
@@ -387,7 +357,7 @@ const faqSchema = {
   {
     trustStats.length > 0 && (
       <section class="home-stats" aria-label="Project traction">
-        <div class="container content-frame px-6">
+        <div class="container content-frame px-4">
           <ul class="home-stats__grid">
             {trustStats.map((stat) => (
               <li>
@@ -411,288 +381,21 @@ const faqSchema = {
     )
   }
 
-  <section id="tour" class="story-section hash-section" aria-labelledby="tour-heading">
-    <div class="container content-frame px-6">
-      <div class="story-header-grid">
-        <div class="story-copy">
-          <p class="kicker mb-3">Product tour</p>
-          <div class="section-heading">
-            <h2 id="tour-heading" class="story-title">A LichtFeld whirlwind tour</h2>
-            <a class="section-anchor" href="#tour" aria-label="Link to product tour section">
-              <svg class="bi" width="1em" height="1em" aria-hidden="true">
-                <use href={`${base}static/bootstrap-icons.svg#link-45deg`}></use>
-              </svg>
-            </a>
-          </div>
-          <p class="story-lead">
-            One pass through the current build: bring in a scan, train it, inspect and edit the result, then export it
-            &mdash; all in the native workspace.
-          </p>
-          <div class="story-actions">
-            <a
-              class="section-link"
-              href={TOUR_VIDEO_WATCH_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
-              data-analytics-prop-placement="home_tour"
-              data-analytics-prop-target="youtube_tour_video"
-            >
-              Watch on YouTube
-            </a>
-            <a
-              class="story-channel-link"
-              href={YOUTUBE_CHANNEL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
-              data-analytics-prop-placement="home_tour"
-              data-analytics-prop-target="youtube_channel"
-            >
-              <svg class="story-channel-link__mark" viewBox="0 0 24 17" focusable="false" aria-hidden="true">
-                <path
-                  d="M23.5 2.7A3 3 0 0 0 21.4.6C19.5.1 12 .1 12 .1S4.5.1 2.6.6A3 3 0 0 0 .5 2.7C.2 4.6 0 6.5 0 8.5s.2 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.3-1.9.5-3.8.5-5.8s-.2-3.9-.5-5.8ZM9.6 12.3V4.7l6.3 3.8-6.3 3.8Z"
-                >
-                </path>
-              </svg>
-              @lichtfeldstudio
-            </a>
-          </div>
-        </div>
-
-        <div class="story-media-panel">
-          <VideoFacade
-            videoId={TOUR_VIDEO_ID}
-            title={TOUR_VIDEO_TITLE}
-            poster={`${base}static/studio-tour-poster.jpg`}
-            posterWidth={1280}
-            posterHeight={720}
-            chip="Product tour"
-            playLabel="Play the tour"
-            analyticsPlacement="home_tour"
-            analyticsTarget="youtube_tour_video"
-          />
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="editor" class="story-section hash-section" aria-labelledby="editor-heading">
-    <div class="container content-frame px-6">
-      <div class="story-header-grid">
-        <a
-          class="story-media-panel home-editor__media"
-          href={`${ROUTES.editor}#delete-splats`}
-          data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
-          data-analytics-prop-placement="home_editor"
-          data-analytics-prop-target="splat_editor_steps"
-        >
-          <Screenshot
-            class="home-editor__shot"
-            src="static/editor/step-select"
-            widths={[800, 1440]}
-            width={1440}
-            height={900}
-            alt="A boulder in a Gaussian Splat painted red with the brush selection"
-            sizes="(max-width: 991.98px) calc(100vw - 2rem), 38rem"
-          />
-          <span class="home-editor__chip">1 Select</span>
-          <span class="home-editor__inset">
-            <Screenshot
-              class="home-editor__shot"
-              src="static/editor/step-delete"
-              widths={[800, 1440]}
-              width={1440}
-              height={900}
-              alt="The same scene after pressing Delete, with the boulder removed"
-              sizes="(max-width: 991.98px) 45vw, 17rem"
-            />
-            <span class="home-editor__chip">2 Delete</span>
-          </span>
-        </a>
-
-        <div class="story-copy">
-          <p class="kicker mb-3">Splat editor</p>
-          <div class="section-heading">
-            <h2 id="editor-heading" class="story-title">Clean up any Gaussian Splat</h2>
-            <a class="section-anchor" href="#editor" aria-label="Link to splat editor section">
-              <svg class="bi" width="1em" height="1em" aria-hidden="true">
-                <use href={`${base}static/bootstrap-icons.svg#link-45deg`}></use>
-              </svg>
-            </a>
-          </div>
-          <p class="story-lead">
-            Open a PLY, SOG or SPZ from any app, paint over the splats you don't want and press Delete. Floaters, crops
-            and alignment take a few clicks too.
-          </p>
-          <ul class="home-editor__points">
-            <li>
-              <i class="bi bi-brush" aria-hidden="true"></i>
-              <span>Eight selection tools, from brush and lasso to color</span>
-            </li>
-            <li>
-              <i class="bi bi-bar-chart" aria-hidden="true"></i>
-              <span>Floaters found by opacity, scale and depth</span>
-            </li>
-            <li>
-              <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-              <span>Export to PLY, SOG, SPZ, GLB, USD or a web viewer</span>
-            </li>
-          </ul>
-          <div class="story-actions">
-            <a
-              class="section-link"
-              href={ROUTES.editor}
-              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
-              data-analytics-prop-placement="home_editor"
-              data-analytics-prop-target="splat_editor"
-            >
-              Open the editor guide
-            </a>
-            <a
-              class="story-channel-link"
-              href={EDITING_PLAYLIST_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
-              data-analytics-prop-placement="home_editor"
-              data-analytics-prop-target="youtube_editing_playlist"
-            >
-              <svg class="story-channel-link__mark" viewBox="0 0 24 17" focusable="false" aria-hidden="true">
-                <path
-                  d="M23.5 2.7A3 3 0 0 0 21.4.6C19.5.1 12 .1 12 .1S4.5.1 2.6.6A3 3 0 0 0 .5 2.7C.2 4.6 0 6.5 0 8.5s.2 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.3-1.9.5-3.8.5-5.8s-.2-3.9-.5-5.8ZM9.6 12.3V4.7l6.3 3.8-6.3 3.8Z"
-                >
-                </path>
-              </svg>
-              Editing series, 7 videos
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="workflow" class="story-section hash-section">
-    <div class="container content-frame px-6 pt-14 pb-8">
-      <div class="story-header-grid">
-        <div class="story-copy">
-          <p class="kicker mb-3">Workflow</p>
-          <div class="section-heading">
-            <h2 id="workflow-heading" class="story-title">From training run to finished scene in one app</h2>
-            <a class="section-anchor" href="#workflow" aria-label="Link to workflow section">
-              <svg class="bi" width="1em" height="1em" aria-hidden="true">
-                <use href={`${base}static/bootstrap-icons.svg#link-45deg`}></use>
-              </svg>
-            </a>
-          </div>
-          <p class="story-lead">
-            LichtFeld Studio brings training runs, live inspection, scene editing, plugins, and MCP control into one
-            desktop workspace built around 3D Gaussian Splatting.
-          </p>
-          <p class="story-body">
-            The same runtime handles compute, scene state, and tool extensions, so teams can work inside one consistent
-            environment instead of maintaining a disconnected stack.
-          </p>
-        </div>
-
-        <div class="story-media-panel">
-          <div class="story-media">
-            <div class="story-video-wrapper">
-              <video
-                class="story-video"
-                poster={`${base}videos/meihogen-homepage-poster.jpg`}
-                autoplay
-                muted
-                loop
-                playsinline
-                preload="metadata"
-              >
-                <source src={`${base}videos/meihogen-homepage.mp4`} type="video/mp4" />
-              </video>
-            </div>
-          </div>
-          <p class="story-media__caption">
-            The same application handles training output, scene editing, and live inspection.
-          </p>
-        </div>
-      </div>
-
-      <div class="story-steps" aria-label="Core workflow">
-        {
-          workflowSteps.map((step, index) => (
-            <article class="story-step">
-              <span class="story-step__index">0{index + 1}</span>
-              <div>
-                <h3 class="story-step__title">{step.title}</h3>
-                <p class="story-step__desc">{step.description}</p>
-                <a class="inline-link" href={step.link.href}>
-                  {step.link.label}
-                </a>
-              </div>
-            </article>
-          ))
-        }
-      </div>
-
-      <aside class="story-capture-tip" aria-labelledby="capture-tip-heading">
-        <div class="story-capture-tip__copy">
-          <div class="story-capture-tip__header">
-            <img
-              src={gaussianSplatKingLogo.src}
-              alt="Gaussian SplatKing app icon"
-              class="story-capture-tip__logo"
-              width="56"
-              height="56"
-              loading="lazy"
-              decoding="async"
-            />
-            <div class="story-capture-tip__heading">
-              <p class="story-capture-tip__eyebrow">{captureRecommendation.eyebrow}</p>
-              <h3 id="capture-tip-heading" class="story-capture-tip__title">{captureRecommendation.title}</h3>
-            </div>
-          </div>
-          <p class="story-capture-tip__body">{captureRecommendation.description}</p>
-          <p class="story-capture-tip__note">{captureRecommendation.note}</p>
-        </div>
-
-        <div class="story-capture-tip__footer">
-          <div class="story-capture-tip__facts" aria-label="Capture recommendation highlights">
-            {captureRecommendation.highlights.map((item) => <span class="story-capture-tip__fact">{item}</span>)}
-          </div>
-          <a
-            class="section-link story-capture-tip__link"
-            href={captureRecommendation.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="View Gaussian SplatKing on the App Store"
-            data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
-            data-analytics-prop-placement="home_capture_tip"
-            data-analytics-prop-target="gaussian_splatking_app_store"
-          >
-            {captureRecommendation.label}
-          </a>
-        </div>
-      </aside>
-    </div>
-  </section>
+  <HomeRelease blogHref={ROUTES.blog} />
+  <HomeEditor editorHref={ROUTES.editor} />
+  <HomeWorkflow pluginsHref={ROUTES.plugins} docsHref={ROUTES.docs} />
+  <HomeSpecs />
 
   {
     latestPosts.length > 0 && (
       <section id="whats-new" class="story-section hash-section" aria-labelledby="whats-new-heading">
-        <div class="container content-frame px-6">
+        <div class="container content-frame px-4">
           <div class="section-head">
             <div>
-              <p class="kicker mb-3">From the blog</p>
-              <div class="section-heading">
-                <h2 id="whats-new-heading" class="section-title">
-                  Latest from the project
-                </h2>
-                <a class="section-anchor" href="#whats-new" aria-label="Link to latest posts section">
-                  <svg class="bi" width="1em" height="1em" aria-hidden="true">
-                    <use href={`${base}static/bootstrap-icons.svg#link-45deg`} />
-                  </svg>
-                </a>
-              </div>
+              <SectionKicker label="From the blog" anchor="whats-new" anchorLabel="Link to latest posts section" />
+              <h2 id="whats-new-heading" class="section-title">
+                Latest from the project
+              </h2>
             </div>
             <a class="section-link" href={ROUTES.blog}>
               Read the blog
@@ -710,27 +413,28 @@ const faqSchema = {
   }
 
   <section id="about-3dgs" class="story-section hash-section" aria-labelledby="about-3dgs-heading">
-    <div class="container content-frame px-6 pb-8">
-      <div class="story-copy story-copy--wide">
-        <p class="kicker mb-3">3D Gaussian Splatting</p>
-        <div class="section-heading">
-          <h2 id="about-3dgs-heading" class="story-title">What is 3D Gaussian Splatting?</h2>
-          <a class="section-anchor" href="#about-3dgs" aria-label="Link to 3D Gaussian Splatting section">
-            <svg class="bi" width="1em" height="1em" aria-hidden="true">
-              <use href={`${base}static/bootstrap-icons.svg#link-45deg`}></use>
-            </svg>
-          </a>
+    <div class="container content-frame px-4">
+      <div class="section-intro home-about__intro">
+        <div>
+          <SectionKicker
+            label="3D Gaussian Splatting"
+            anchor="about-3dgs"
+            anchorLabel="Link to 3D Gaussian Splatting section"
+          />
+          <h2 id="about-3dgs-heading" class="section-title section-title--display">What is 3D Gaussian Splatting?</h2>
         </div>
-        <p class="story-lead">
-          3D Gaussian Splatting (3DGS) turns ordinary photos and video into photorealistic 3D scenes that render in real
-          time. LichtFeld Studio is a free, open-source Gaussian Splatting application that covers the whole workflow —
-          training, editing, rendering, and automation — locally on your own GPU.
-        </p>
-        <p class="story-body">
-          Instead of meshes or NeRF-style neural networks, a Gaussian Splat scene is built from millions of 3D Gaussians
-          that rasterize in real time. That speed makes 3DGS a natural fit for scanning real places and objects, drone
-          and aerial capture, virtual production, and interactive visualization.
-        </p>
+        <div>
+          <p class="section-intro__lead">
+            3D Gaussian Splatting (3DGS) turns ordinary photos and video into photorealistic 3D scenes that render in
+            real time. LichtFeld Studio is a free, open-source Gaussian Splatting application that covers the whole
+            workflow, from training and editing to rendering and automation, locally on your own GPU.
+          </p>
+          <p class="home-about__body">
+            Instead of meshes or NeRF-style neural networks, a Gaussian Splat scene is built from millions of 3D
+            Gaussians that rasterize in real time. That speed makes 3DGS a natural fit for scanning real places and
+            objects, drone and aerial capture, virtual production, and interactive visualization.
+          </p>
+        </div>
       </div>
 
       <dl class="faq-grid">
@@ -754,16 +458,9 @@ const faqSchema = {
   <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
 
   <section id="community" class="story-section hash-section home-community" aria-labelledby="community-heading">
-    <div class="container content-frame px-6">
-      <p class="kicker mb-3">Community</p>
-      <div class="section-heading">
-        <h2 id="community-heading" class="section-title">Built in the open</h2>
-        <a class="section-anchor" href="#community" aria-label="Link to community section">
-          <svg class="bi" width="1em" height="1em" aria-hidden="true">
-            <use href={`${base}static/bootstrap-icons.svg#link-45deg`}></use>
-          </svg>
-        </a>
-      </div>
+    <div class="container content-frame px-4">
+      <SectionKicker label="Community" anchor="community" anchorLabel="Link to community section" />
+      <h2 id="community-heading" class="section-title">Built in the open</h2>
       <p class="section-copy home-community__copy">
         LichtFeld Studio is developed in public
         {contributors.length > 0 ? ` by ${contributors.length} contributors` : ""} under GPLv3. Development discussion, support,
@@ -787,7 +484,7 @@ const faqSchema = {
   </section>
 
   <section class="sponsor-wall-section" aria-labelledby="portal-sponsors-heading">
-    <div class="portal-sponsors container content-frame" id="portal-sponsors">
+    <div class="portal-sponsors container content-frame px-4" id="portal-sponsors">
       <h2 id="portal-sponsors-heading" class="portal-sponsors__title">Sponsors</h2>
 
       {
@@ -836,168 +533,210 @@ const faqSchema = {
           </div>
         ))
       }
+
+      <a
+        class="section-link portal-sponsors__join"
+        href={`${ROUTES.contribute}#sponsoring`}
+        data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+        data-analytics-prop-placement="home_sponsors"
+        data-analytics-prop-target="sponsoring"
+      >
+        Become a sponsor
+      </a>
     </div>
   </section>
 
-  <section class="home-cta" aria-labelledby="home-cta-heading">
-    <div class="container content-frame px-6">
-      <div class="home-cta__inner">
-        <div>
-          <h2 id="home-cta-heading" class="home-cta__title">Get LichtFeld Studio</h2>
-          <p class="home-cta__copy">
-            Download the Windows build, or compile from source for Windows and Linux. The docs cover hardware
-            requirements and your first training run.
+  <section id="get" class="home-cta hash-section" aria-labelledby="home-cta-heading">
+    <div class="container content-frame px-4">
+      <h2 id="home-cta-heading" class="home-cta__title">Get LichtFeld Studio</h2>
+      <p class="home-cta__copy">
+        Buy the ready-made Windows build and fund development, or compile the source yourself for free. The
+        <a href={GITHUB_WIKI_URL} target="_blank" rel="noopener noreferrer">wiki</a> covers hardware requirements, build steps
+        and preparing your images.
+      </p>
+
+      <div class="home-get">
+        <article class="home-get__option">
+          <h3 class="home-get__name">Windows build</h3>
+          <p class="home-get__price">
+            From {windowsPrice}
+            <span>one-time</span>
           </p>
-        </div>
-        <div class="home-cta__actions">
-          <a
-            class="home-cta__primary"
-            href={LICHTFELD_PORTAL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
-            data-analytics-prop-placement="home_footer_cta"
-            data-analytics-prop-target="lichtfeld_portal"
-          >
-            Download {stableWindowsVersion}
-          </a>
-          <a class="section-link" href={ROUTES.docs}>Read the docs</a>
-        </div>
+          <ul class="home-get__points">
+            <li>Ready to run, covers every {SOFTWARE_APP.offers.releaseLine} release</li>
+            <li>Roadmap votes and priority bug support</li>
+            <li>Needs an NVIDIA RTX 20 series GPU or newer, driver 570+</li>
+          </ul>
+          <div class="home-get__actions">
+            <a
+              class="action-btn action-btn--primary"
+              href={LICHTFELD_SIGNUP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+              data-analytics-prop-placement="home_footer_cta"
+              data-analytics-prop-target="lichtfeld_portal"
+            >
+              Get the Windows build
+            </a>
+            <a class="home-get__signin" href={LICHTFELD_PORTAL_URL} target="_blank" rel="noopener noreferrer">
+              Already a member? Sign in
+            </a>
+          </div>
+        </article>
+
+        <article class="home-get__option">
+          <h3 class="home-get__name">Build from source</h3>
+          <p class="home-get__price">Free</p>
+          <ul class="home-get__points">
+            <li>Full source code under GPLv3</li>
+            <li>Step-by-step guides for Windows, Linux and Docker</li>
+            <li>Needs an NVIDIA GPU with compute capability 7.5+, driver 570+, CUDA 12.8+</li>
+          </ul>
+          <div class="home-get__actions">
+            <a
+              class="action-btn action-btn--secondary"
+              href={`${GITHUB_WIKI_URL}#build-instructions`}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+              data-analytics-prop-placement="home_footer_cta"
+              data-analytics-prop-target="build_guide"
+            >
+              Read the build guide
+            </a>
+          </div>
+        </article>
       </div>
     </div>
   </section>
 </Layout>
 
 <script>
-  /**
-   * Manages the visibility of the hero content based on the Splat viewer's state.
-   * - Fades out the hero content only when the user clicks/drags on the viewer.
-   * - Ignores scroll/wheel events to prevent accidental fade-out during page scroll.
-   * - Fades it back in 10 seconds after the viewer becomes idle.
-   * - Resets the fade-in timer if the user becomes active again.
-   */
-  document.addEventListener("DOMContentLoaded", () => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.querySelectorAll<HTMLVideoElement>(".story-video").forEach((video) => {
-        video.removeAttribute("autoplay");
-        video.controls = true;
-        video.pause();
-        // Catch an autoplay already in flight, but let deliberate plays through.
-        video.addEventListener("playing", () => video.pause(), { once: true });
-      });
-    }
+  import { SPLAT_EVT_FALLBACK, SPLAT_EVT_FIRST_FRAME, SPLAT_EVT_LOADING_PROGRESS } from "@/constants/splat-events";
 
-    // Find the hero content element to apply the fade effect.
-    const heroContent = document.querySelector(".hero__content");
-    if (!heroContent) {
-      console.warn("Hero content element (.hero__content) not found.");
+  /** How long the scene stays unobstructed after the last click. */
+  const HERO_RESTORE_DELAY_MS = 3000;
+
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /** Drives the hero chip: load progress, then the click hint, or a note when only the preview is shown. */
+  function initSceneCue(): void {
+    const splat = document.querySelector<HTMLElement>(".hero astro-splat");
+    const cue = document.querySelector<HTMLElement>(".hero__scene-cue");
+    const title = cue?.querySelector<HTMLElement>(".hero__scene-cue-title");
+    const subtitle = cue?.querySelector<HTMLElement>(".hero__scene-cue-subtitle");
+
+    if (!cue || !title || !subtitle) {
       return;
     }
 
-    // Find the splat wrapper to track click interactions.
-    const splatWrapper = document.querySelector(".splat-wrapper");
+    if (!splat) {
+      cue.hidden = true;
 
-    // A timer ID for the delayed fade-in when the viewer goes idle.
-    let fadeInTimerId: number | null = null;
-
-    // Track whether the user has explicitly clicked on the splat viewer.
-    // This prevents scroll/wheel events from triggering the fade-out.
-    let userClickedOnViewer = false;
-
-    const FADE_IN_DELAY_MS = 3000;
-
-    function scheduleHeroRestore(reason: string) {
-      if (fadeInTimerId) {
-        clearTimeout(fadeInTimerId);
-      }
-
-      console.debug(`[Hero] Scheduling fade-in in ${FADE_IN_DELAY_MS}ms (${reason}).`);
-
-      fadeInTimerId = window.setTimeout(() => {
-        heroContent.classList.remove("is-viewer-active");
-        userClickedOnViewer = false;
-        fadeInTimerId = null;
-
-        console.debug("[Hero] Fade-in completed. Hero content is now visible.");
-      }, FADE_IN_DELAY_MS);
+      return;
     }
 
-    // Listen for pointerdown on the splat wrapper to detect explicit clicks.
-    if (splatWrapper) {
-      splatWrapper.addEventListener("pointerdown", () => {
-        console.debug("[Hero] pointerdown on splat-wrapper - setting userClickedOnViewer=true");
-        userClickedOnViewer = true;
-      });
-    }
+    const setState = (state: string, titleText: string, subtitleText: string) => {
+      cue.dataset.state = state;
+      title.textContent = titleText;
+      subtitle.textContent = subtitleText;
+    };
 
-    // Listen for the custom event dispatched when the viewer becomes active (user interaction).
-    document.addEventListener("splatviewer:active", () => {
-      console.debug("[Hero] splatviewer:active received, userClickedOnViewer=", userClickedOnViewer);
-
-      // Only fade out if the user explicitly clicked on the viewer.
-      // This prevents scroll/wheel events from hiding the hero content.
-      if (!userClickedOnViewer) {
-        console.debug("[Hero] userClickedOnViewer is false - NOT hiding hero");
-
+    splat.addEventListener(SPLAT_EVT_LOADING_PROGRESS, (event) => {
+      if (cue.dataset.state !== "loading") {
         return;
       }
 
-      console.debug("[Hero] hiding hero content");
+      const percent = Math.round(Math.max(0, Math.min(100, (event as CustomEvent).detail?.percent ?? 0)));
+      cue.style.setProperty("--cue-progress", String(percent / 100));
+      subtitle.textContent = percent < 100 ? `${percent}%` : "Almost there";
+    });
+    splat.addEventListener(SPLAT_EVT_FIRST_FRAME, () => {
+      const verb = window.matchMedia("(hover: none)").matches ? "Tap" : "Click";
+      setState("ready", `${verb} scene`, "Jump to the next camera angle");
+    });
+    splat.addEventListener(SPLAT_EVT_FALLBACK, () => {
+      setState("fallback", "Preview image", "The 3D scene could not load");
+    });
+  }
 
-      // Apply the CSS class to fade out the hero content.
-      heroContent.classList.add("is-viewer-active");
-      scheduleHeroRestore("viewer activity");
+  /**
+   * Clears the hero panel out of the way when a visitor clicks the scene and
+   * brings it back shortly after. Scrolling over the scene never hides it.
+   */
+  function initHeroPanel(): void {
+    const heroContent = document.querySelector<HTMLElement>(".hero__content");
+    const splatWrapper = document.querySelector<HTMLElement>(".splat-wrapper");
+
+    if (!heroContent || !splatWrapper) {
+      return;
+    }
+
+    let restoreTimerId: number | undefined;
+    let clickResetTimerId: number | undefined;
+
+    // Set on pointerdown or key press, so wheel and scroll activity is ignored.
+    let userClickedOnViewer = false;
+
+    const restore = () => {
+      window.clearTimeout(restoreTimerId);
+      heroContent.classList.remove("is-viewer-active");
+      userClickedOnViewer = false;
+    };
+
+    const scheduleRestore = () => {
+      window.clearTimeout(restoreTimerId);
+      restoreTimerId = window.setTimeout(restore, HERO_RESTORE_DELAY_MS);
+    };
+
+    splatWrapper.addEventListener("pointerdown", () => {
+      userClickedOnViewer = true;
     });
 
-    // Timer for debouncing the userClickedOnViewer reset.
-    // This prevents race conditions where splatviewer:idle fires between
-    // pointerdown and click, resetting the flag too early.
-    let clickResetTimerId: number | null = null;
+    // Keyboard focus must never land on a hidden button.
+    heroContent.addEventListener("focusin", restore);
 
-    // Listen for the custom event dispatched when the viewer goes idle.
-    document.addEventListener("splatviewer:idle", () => {
-      console.debug("[Hero] splatviewer:idle received");
-
-      // Debounce the flag reset to allow click handlers to fire first.
-      // The issue: pointerdown triggers page activity → restartIdleAnimation
-      // → splatviewer:idle is dispatched BEFORE the click handler fires.
-      // By debouncing, we give the click handler time to check the flag.
-      if (clickResetTimerId) {
-        clearTimeout(clickResetTimerId);
+    document.addEventListener("splatviewer:active", () => {
+      if (!userClickedOnViewer) {
+        return;
       }
 
-      clickResetTimerId = window.setTimeout(() => {
-        console.debug("[Hero] resetting userClickedOnViewer=false (debounced)");
-        userClickedOnViewer = false;
-        clickResetTimerId = null;
-      }, 50);
-
-      scheduleHeroRestore("viewer idle");
+      heroContent.classList.add("is-viewer-active");
+      scheduleRestore();
     });
 
-    /**
-     * Robustly handles scrolling to a URL fragment/hash on page load.
-     * This ensures that anchor links work reliably even if default browser
-     * behavior is interrupted by other scripts or slow-loading resources.
-     */
-    if (window.location.hash) {
-      // Use a small timeout to allow the layout to settle, especially
-      // if there are heavy components like the splat viewer.
-      setTimeout(() => {
-        try {
-          const targetElement = document.querySelector(window.location.hash);
-          if (targetElement) {
-            targetElement.scrollIntoView({
-              behavior: "smooth",
-              block: "start",
-            });
-          }
-        } catch (e) {
-          console.warn(`Failed to scroll to hash "${window.location.hash}":`, e);
-        }
-      }, 100); // A 100ms delay is usually sufficient.
+    document.addEventListener("splatviewer:idle", () => {
+      // pointerdown triggers an idle event before the click handler runs, so the
+      // flag is reset a moment later to let that click still count.
+      window.clearTimeout(clickResetTimerId);
+      clickResetTimerId = window.setTimeout(() => {
+        userClickedOnViewer = false;
+      }, 50);
+
+      if (heroContent.classList.contains("is-viewer-active")) {
+        scheduleRestore();
+      }
+    });
+  }
+
+  /** Re-applies the URL fragment once the layout has settled around the viewer. */
+  function scrollToHash(): void {
+    if (!window.location.hash) {
+      return;
     }
-  });
+
+    window.setTimeout(() => {
+      document
+        .getElementById(decodeURIComponent(window.location.hash.slice(1)))
+        ?.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
+    }, 100);
+  }
+
+  // Module scripts run after the document is parsed, so every element exists.
+  initSceneCue();
+  initHeroPanel();
+  scrollToHash();
 </script>
 
 <style>
@@ -1036,7 +775,7 @@ const faqSchema = {
     overflow: clip; /* Contain the canvas */
     background: #0b0c10; /* Fallback tone under the canvas */
     /* --- Fade timing tokens (show vs. hide) --- */
-    --hero-fade-duration: 2s; /* default fade-in duration */
+    --hero-fade-duration: 0.7s; /* default fade-in duration */
     --hero-fade-ease: ease-in-out; /* default easing */
     --hero-visibility-delay: 0s; /* no delay when becoming visible */
   }
@@ -1059,7 +798,7 @@ const faqSchema = {
    .hero__stack-content and the glass (::before). */
   .hero__content.is-viewer-active {
     /* Override timing for the hide case only */
-    --hero-fade-duration: 0.4s;
+    --hero-fade-duration: 0.3s;
     /* NOTE: We do not toggle visibility here to avoid the “instant show”
        behavior of visibility on the fade-in path. */
   }
@@ -1114,16 +853,12 @@ const faqSchema = {
     backdrop-filter: saturate(135%) blur(14px);
     pointer-events: none; /* never block canvas or buttons */
     opacity: 1;
-    transition:
-      opacity var(--hero-fade-duration) var(--hero-fade-ease),
-      backdrop-filter var(--hero-fade-duration) var(--hero-fade-ease);
+    transition: opacity var(--hero-fade-duration) var(--hero-fade-ease);
   }
 
   /* When the viewer is active, fade out the frosted background with the faster duration. */
   .hero__content.is-viewer-active .hero__stack::before {
     opacity: 0;
-    /* Animate the filter back to a neutral state (no blur, normal saturation). */
-    backdrop-filter: saturate(150%) blur(0px);
   }
 
   /* Graceful fallback when backdrop-filter isn’t available */
@@ -1175,8 +910,11 @@ const faqSchema = {
   .hero__facts {
     display: flex;
     flex-wrap: wrap;
-    margin: 0.9rem 0 0;
-    color: rgba(255, 255, 255, 0.68);
+    /* Each item carries its separator in front; the clip hides the one that
+       would otherwise start a line. */
+    margin: 0.9rem 0 0 -1.25rem;
+    clip-path: inset(0 0 0 1.25rem);
+    color: rgba(255, 255, 255, 0.72);
     font-size: 0.85rem;
     font-weight: 600;
     letter-spacing: 0.01em;
@@ -1187,9 +925,11 @@ const faqSchema = {
     white-space: nowrap;
   }
 
-  .hero__facts-item:not(:last-child)::after {
+  .hero__facts-item::before {
     content: "·";
-    margin: 0 0.55rem;
+    display: inline-block;
+    width: 1.25rem;
+    text-align: center;
     opacity: 0.55;
   }
 
@@ -1282,8 +1022,8 @@ const faqSchema = {
     align-items: center;
     gap: 0.5rem;
     min-height: 2.75rem;
-    padding: 0.4rem 0.2rem;
-    color: rgba(255, 255, 255, 0.72);
+    padding: 0.4rem 0;
+    color: rgba(255, 255, 255, 0.78);
     font-size: 0.9rem;
     font-weight: 600;
     text-decoration: none;
@@ -1400,9 +1140,9 @@ const faqSchema = {
     text-transform: uppercase;
   }
 
-  .hero__release-pill--new {
+  .hero__release-pill--price {
     background: rgba(37, 99, 235, 0.12);
-    color: var(--color-accent);
+    color: #1d4ed8; /* Fixed: the card stays white in both themes */
   }
 
   .hero__release-pill--license {
@@ -1422,21 +1162,9 @@ const faqSchema = {
     z-index: 4;
     transform-origin: right bottom;
     isolation: isolate;
-    animation: heroSceneCueFloat 6.2s ease-in-out infinite;
     transition:
       opacity 320ms ease,
       transform 320ms ease;
-  }
-
-  .hero__scene-cue::before {
-    content: "";
-    position: absolute;
-    inset: auto 0 -0.4rem;
-    height: 2.6rem;
-    border-radius: var(--radius-pill);
-    background: radial-gradient(circle, rgba(191, 219, 254, 0.22), transparent 68%);
-    filter: blur(10px);
-    z-index: -1;
   }
 
   .hero__content.is-viewer-active .hero__scene-cue {
@@ -1445,6 +1173,7 @@ const faqSchema = {
   }
 
   .hero__scene-cue-label {
+    position: relative;
     justify-self: start;
     display: grid;
     grid-template-columns: auto 1fr;
@@ -1475,7 +1204,14 @@ const faqSchema = {
     border: 1px solid rgba(255, 255, 255, 0.1);
     color: rgba(255, 255, 255, 0.92);
     box-shadow: 0 0 0 0 rgba(191, 219, 254, 0.18);
+  }
+
+  .hero__scene-cue[data-state="ready"] .hero__scene-cue-icon {
     animation: heroSceneCueTap 2.2s ease-out infinite;
+  }
+
+  .hero__scene-cue[data-state="fallback"] .hero__scene-cue-icon {
+    display: none;
   }
 
   .hero__scene-cue-icon .bi {
@@ -1497,48 +1233,35 @@ const faqSchema = {
   }
 
   .hero__scene-cue-subtitle {
-    color: rgba(255, 255, 255, 0.72);
+    color: rgba(255, 255, 255, 0.76);
+    font-variant-numeric: tabular-nums;
     font-size: 0.74rem;
     font-weight: 600;
     line-height: 1.3;
     letter-spacing: 0.01em;
   }
 
-  .hero__scene-cue-steps {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.42rem;
-    padding-left: 0.2rem;
-  }
-
-  .hero__scene-cue-step {
-    width: 0.42rem;
-    height: 0.42rem;
+  /* Load progress along the chip's lower edge, out of flow so that removing it
+     does not move the content below */
+  .hero__scene-cue-progress {
+    position: absolute;
+    inset: auto 0.85rem 0.34rem;
+    height: 3px;
     border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.28);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      0 0 0 1px rgba(255, 255, 255, 0.06);
-    animation: heroSceneCueStep 2.4s ease-in-out infinite;
+    background: linear-gradient(#93c5fd, #93c5fd) left / calc(var(--cue-progress, 0) * 100%) 100% no-repeat
+      rgba(255, 255, 255, 0.18);
+    transition: background-size 160ms linear;
   }
 
-  .hero__scene-cue-step:nth-child(2) {
-    animation-delay: 0.24s;
+  .hero__scene-cue:not([data-state="loading"]) .hero__scene-cue-progress {
+    display: none;
   }
 
-  .hero__scene-cue-step:nth-child(3) {
-    animation-delay: 0.48s;
-  }
-
-  @keyframes heroSceneCueFloat {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-
-    50% {
-      transform: translateY(-0.3rem);
-    }
+  /* The chip reports progress and errors on this page; the viewer's own panel
+     would sit underneath the hero copy. */
+  .hero :global(.splat-loading .splat-loading__panel),
+  .hero :global(.splat-loading .splat-loading__error) {
+    display: none;
   }
 
   @keyframes heroSceneCueTap {
@@ -1562,76 +1285,15 @@ const faqSchema = {
     }
   }
 
-  @keyframes heroSceneCueStep {
-    0%,
-    100% {
-      background: rgba(255, 255, 255, 0.22);
-      transform: translateY(0);
-    }
-
-    35% {
-      background: rgba(191, 219, 254, 0.92);
-      transform: translateY(-0.12rem);
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .hero__scene-cue,
-    .hero__scene-cue-icon,
-    .hero__scene-cue-step {
+    .hero__scene-cue[data-state="ready"] .hero__scene-cue-icon {
       animation: none;
     }
   }
 
-  .hash-section {
+  .hash-section,
+  .portal-sponsors {
     scroll-margin-top: calc(var(--nav-height) + 1rem);
-  }
-
-  .section-heading {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.7rem;
-    max-width: fit-content;
-  }
-
-  .section-heading > :first-child {
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-
-  .section-heading--support {
-    align-items: center;
-  }
-
-  .section-anchor {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    width: 2.75rem;
-    height: 2.75rem;
-    margin-top: 0.15rem;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--color-border-subtle);
-    color: var(--color-muted);
-    text-decoration: none;
-    transition:
-      color var(--transition-fast),
-      background-color var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .section-anchor:hover {
-    color: var(--color-primary-link);
-    background: rgba(var(--color-primary-rgb), 0.04);
-    border-color: var(--color-border-hover);
-  }
-
-  .section-anchor:focus-visible {
-    outline: none;
-    color: var(--color-primary-link);
-    border-color: var(--color-primary-link);
-    box-shadow: var(--focus-shadow);
   }
 
   /* Consistent spacing for inline Bootstrap Icons in buttons/links */
@@ -1652,18 +1314,6 @@ const faqSchema = {
       right: 1rem;
       bottom: 0.85rem;
       width: min(11.5rem, calc(100% - 2rem));
-    }
-    .section-heading {
-      gap: 0.55rem;
-    }
-    .story-header-grid {
-      grid-template-columns: 1fr;
-    }
-    .story-copy {
-      max-width: none;
-    }
-    .story-steps {
-      grid-template-columns: 1fr;
     }
     /* The .hero__stack panel scales with content; no fixed viewport panel needed anymore. */
   }
@@ -1715,16 +1365,16 @@ const faqSchema = {
       width: min(100%, var(--hero-tablet-stack-width));
       max-width: min(100%, var(--hero-tablet-stack-width));
       gap: 0.45rem;
-      padding-block: 1rem 1.15rem;
-      padding-inline: 0.85rem;
+      padding-block: 1.35rem 1.35rem;
+      padding-inline: 0 0.85rem; /* Copy starts on the same edge as the sections below */
     }
 
     .hero__stack::before {
-      inset: -100vh -1rem;
+      inset: -100vh -1rem -100vh -1.5rem;
     }
 
     .hero__facts {
-      margin-top: 0.72rem;
+      margin-top: 0.8rem;
       font-size: 0.78rem;
     }
 
@@ -1734,7 +1384,7 @@ const faqSchema = {
 
     .hero__scene-cue {
       right: calc((100% - var(--hero-tablet-stack-width) - var(--hero-tablet-cue-width)) / 2);
-      bottom: 0.4rem;
+      bottom: 1.25rem;
       left: auto;
       margin-inline: 0;
       width: var(--hero-tablet-cue-width);
@@ -1776,81 +1426,25 @@ const faqSchema = {
     padding-bottom: clamp(2rem, 3.5vw, 3rem);
   }
 
-  /* Flat section separation: hairline rule instead of card boundaries */
-  #about-3dgs .container {
-    border-top: 1px solid var(--color-border-subtle);
+  /* Flat section separation: a hairline as wide as the content, not the gutter */
+  #whats-new .container,
+  #about-3dgs .container,
+  .home-community .container,
+  .home-cta .container,
+  .portal-sponsors {
+    position: relative;
   }
 
-  .story-header-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-    gap: clamp(1.4rem, 3.4vw, 2.6rem);
-    align-items: center;
-  }
-
-  .story-copy {
-    max-width: 38rem;
-  }
-
-  .story-title {
-    margin: 0;
-    color: var(--color-heading);
-    font-size: clamp(2.05rem, 4.5vw, 3.35rem);
-    line-height: 0.98;
-    letter-spacing: -0.03em;
-  }
-
-  .story-lead {
-    margin: 1rem 0 0;
-    color: var(--color-body-strong);
-    font-size: 1.08rem;
-    line-height: 1.72;
-  }
-
-  .story-body {
-    margin: 0.9rem 0 0;
-    color: var(--color-body);
-    line-height: 1.72;
-  }
-
-  .story-steps {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1.8rem;
-    margin-top: 2.2rem;
-  }
-
-  /* Flat editorial columns: hairline rule + number, no card chrome */
-  .story-step {
-    border-top: 1px solid var(--color-border-subtle);
-    padding-top: 1.1rem;
-  }
-
-  .story-step__index {
-    display: block;
-    margin-bottom: 0.6rem;
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    color: var(--color-primary);
-  }
-
-  .story-step__title {
-    margin: 0;
-    color: var(--color-heading);
-    font-size: 1.05rem;
-    line-height: 1.35;
-  }
-
-  .story-step__desc {
-    margin: 0.4rem 0 0;
-    color: var(--color-body);
-    line-height: 1.65;
-  }
-
-  .story-copy--wide {
-    max-width: 46rem;
+  #whats-new .container::before,
+  #about-3dgs .container::before,
+  .home-community .container::before,
+  .home-cta .container::before,
+  .portal-sponsors::before {
+    content: "";
+    position: absolute;
+    inset: 0 1.5rem auto;
+    height: 1px;
+    background: var(--color-border-subtle);
   }
 
   /* ===========================
@@ -1906,47 +1500,9 @@ const faqSchema = {
     }
   }
 
-  /* Flat inline arrow link (text-only counterpart of .section-link) */
-  .inline-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin-top: 0.7rem;
-    color: var(--color-primary-link);
-    font-size: 0.92rem;
-    font-weight: 700;
-    text-decoration: none;
-    transition: color var(--transition-fast);
-  }
-
-  .inline-link::after {
-    content: "→";
-    font-size: 1rem;
-    line-height: 1;
-    transition: transform var(--transition-fast);
-  }
-
-  .inline-link:hover {
-    color: var(--color-primary-link-hover);
-  }
-
-  .inline-link:hover::after {
-    transform: translateX(2px);
-  }
-
-  .inline-link:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-shadow);
-    border-radius: 4px;
-  }
-
   /* ===========================
    * What's new
    * =========================== */
-
-  #whats-new .container {
-    border-top: 1px solid var(--color-border-subtle);
-  }
 
   .whats-new-grid {
     display: grid;
@@ -1964,12 +1520,32 @@ const faqSchema = {
   }
 
   /* ===========================
-   * Community
+   * About 3DGS and FAQ
    * =========================== */
 
-  .home-community .container {
-    border-top: 1px solid var(--color-border-subtle);
+  .home-about__intro {
+    align-items: start;
   }
+
+  .home-about__intro .section-title {
+    max-width: 10ch;
+  }
+
+  .home-about__body {
+    margin: 0.9rem 0 0;
+    color: var(--color-body);
+    line-height: 1.7;
+  }
+
+  @media (max-width: 991.98px) {
+    .home-about__intro .section-title {
+      max-width: none;
+    }
+  }
+
+  /* ===========================
+   * Community
+   * =========================== */
 
   .home-community__copy {
     margin-top: 1rem;
@@ -1988,201 +1564,120 @@ const faqSchema = {
    * =========================== */
 
   .home-cta .container {
-    border-top: 1px solid var(--color-border-subtle);
     padding-block: clamp(2.75rem, 5vw, 4rem);
-  }
-
-  /* Editorial two-column closer: copy left, actions right */
-  .home-cta__inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1.6fr) auto;
-    gap: 1.2rem 2.5rem;
-    align-items: center;
   }
 
   .home-cta__title {
     margin: 0;
     color: var(--color-heading);
-    font-size: clamp(1.7rem, 3vw, 2.35rem);
-    line-height: 1.05;
-    letter-spacing: -0.03em;
+    font-size: clamp(1.9rem, 3vw, 2.7rem);
+    line-height: 1.02;
   }
 
   .home-cta__copy {
-    margin: 0.75rem 0 0;
-    max-width: 36rem;
+    margin: 0.9rem 0 0;
+    max-width: 42rem;
     color: var(--color-body);
     line-height: 1.7;
   }
 
-  .home-cta__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.7rem;
+  .home-cta__copy a {
+    color: var(--color-primary-link);
   }
 
-  @media (max-width: 767.98px) {
-    .home-cta__inner {
-      grid-template-columns: 1fr;
-      gap: 1.2rem;
-    }
-  }
-
-  .home-cta__primary {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.55rem;
-    min-height: 2.75rem;
-    padding: 0.7rem 1.35rem;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--color-primary);
-    background: var(--color-primary);
-    color: #ffffff;
-    font-weight: 700;
-    text-decoration: none;
-    white-space: nowrap;
-    transition:
-      background-color var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .home-cta__primary:hover {
-    background: var(--color-primary-link-hover);
-    border-color: var(--color-primary-link-hover);
-    color: #ffffff;
-  }
-
-  .home-cta__primary:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-shadow);
-  }
-
-  .story-capture-tip {
+  /* Two ways to get the app: flat columns like the workflow steps */
+  .home-get {
     display: grid;
-    grid-template-columns: minmax(0, 1.8fr) auto;
-    gap: 0.8rem 1.5rem;
-    align-items: end;
-    margin-top: 2rem;
-    padding-top: 1.4rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.2rem 2.5rem;
+    margin-top: 2.2rem;
+  }
+
+  .home-get__option {
+    display: flex;
+    flex-direction: column;
+    padding-top: 1.3rem;
     border-top: 1px solid var(--color-border-subtle);
   }
 
-  .story-capture-tip__copy {
-    min-width: 0;
-  }
-
-  .story-capture-tip__header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .story-capture-tip__logo {
-    width: 2.75rem;
-    height: 2.75rem;
-    flex: 0 0 auto;
-    border-radius: 0.8rem;
-  }
-
-  .story-capture-tip__heading {
-    min-width: 0;
-  }
-
-  .story-capture-tip__eyebrow {
+  .home-get__name {
     margin: 0;
-    color: rgba(var(--color-primary-rgb), 0.78);
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  .story-capture-tip__title {
-    margin: 0.28rem 0 0;
-    color: var(--color-heading);
-    font-size: 0.98rem;
-    line-height: 1.3;
-  }
-
-  .story-capture-tip__body,
-  .story-capture-tip__note {
-    margin: 0.32rem 0 0;
     color: var(--color-body);
+    font-size: 1.05rem;
+    letter-spacing: -0.01em;
+  }
+
+  .home-get__price {
+    margin: 0.35rem 0 0;
+    color: var(--color-heading);
+    font-family: var(--font-display);
+    font-size: 2.1rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+  }
+
+  .home-get__price span {
+    margin-left: 0.2rem;
+    color: var(--color-muted);
+    font-family: var(--font-body);
     font-size: 0.92rem;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
+  .home-get__points {
+    display: grid;
+    gap: 0.5rem;
+    margin: 1.1rem 0 1.5rem;
+    padding: 0;
+    list-style: none;
+    color: var(--color-body);
     line-height: 1.55;
   }
 
-  .story-capture-tip__note {
-    color: var(--color-muted);
+  .home-get__points li {
+    position: relative;
+    padding-left: 1.3rem;
   }
 
-  .story-capture-tip__footer {
-    display: grid;
-    gap: 0.6rem;
-    justify-items: end;
+  .home-get__points li::before {
+    content: "";
+    position: absolute;
+    top: 0.72em;
+    left: 0;
+    width: 0.7rem;
+    height: 1px;
+    background: var(--color-kicker);
   }
 
-  .story-capture-tip__facts {
+  .home-get__actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.45rem;
+    align-items: center;
+    gap: 0.5rem 1.2rem;
+    margin-top: auto;
   }
 
-  .story-capture-tip__fact {
-    color: var(--color-muted);
-    font-size: 0.8rem;
+  .home-get__signin {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--color-body);
+    font-size: 0.92rem;
     font-weight: 600;
-    white-space: nowrap;
+    text-underline-offset: 0.2em;
   }
 
-  .story-capture-tip__fact:not(:first-child)::before {
-    content: "·";
-    margin-right: 0.45rem;
-    opacity: 0.7;
+  .home-get__signin:hover {
+    color: var(--color-heading);
   }
 
-  .story-capture-tip__link {
-    justify-self: end;
-    padding: 0.65rem 1rem;
-    font-size: 0.9rem;
-  }
-
-  .story-media-panel {
-    position: relative;
-  }
-
-  .story-media {
-    padding: 0;
-    border-radius: 0;
-    background: none;
-    border: none;
-    box-shadow: none;
-  }
-
-  .story-video-wrapper {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 31 / 20;
-    overflow: hidden;
-    border-radius: var(--rounded-xl);
-    background: var(--color-code-bg);
-    border: 1px solid var(--color-border-subtle);
-  }
-
-  .story-video {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-
-  .story-media__caption {
-    max-width: 32rem;
-    margin: 0.9rem 0 0;
-    color: var(--color-muted);
-    font-size: 0.95rem;
-    line-height: 1.6;
+  @media (max-width: 767.98px) {
+    .home-get {
+      grid-template-columns: 1fr;
+      margin-top: 1.6rem;
+    }
   }
 
   @media (min-width: 992px) and (max-height: 840px) {
@@ -2191,20 +1686,14 @@ const faqSchema = {
     }
 
     .hero__stack {
-      padding-block: 0.7rem 1.1rem;
+      padding-block: 1rem 1.1rem;
     }
-  }
-
-  .sponsor-wall-section {
-    padding-block: 0 3rem;
   }
 
   .portal-sponsors {
     display: grid;
     gap: 2.25rem;
-    max-width: 960px;
     padding-block: 3rem 3.5rem;
-    border-top: 1px solid var(--color-border-subtle);
     text-align: center;
   }
 
@@ -2227,7 +1716,7 @@ const faqSchema = {
     align-items: center;
     justify-content: center;
     gap: 1rem;
-    color: var(--color-primary);
+    color: var(--color-primary-link);
     font-size: 0.92rem;
     font-weight: 500;
   }
@@ -2246,24 +1735,26 @@ const faqSchema = {
     flex-wrap: wrap;
     justify-content: center;
     align-items: center;
-    gap: 1.75rem 3rem;
+    gap: 0.6rem 3rem;
+  }
+
+  .portal-sponsors__join {
+    justify-self: center;
   }
 
   .portal-sponsors__logo {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    min-height: 2.75rem;
     padding: 0.25rem 0.4rem;
     border-radius: 6px;
     opacity: 0.92;
-    transition:
-      opacity var(--transition-fast),
-      transform var(--transition-fast);
+    transition: opacity var(--transition-fast);
   }
 
   .portal-sponsors__logo:hover {
     opacity: 1;
-    transform: translateY(-1px);
   }
 
   .portal-sponsors__logo:focus-visible {
@@ -2314,6 +1805,9 @@ const faqSchema = {
   }
 
   .portal-sponsors__name {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
     font-size: 0.98rem;
     font-weight: 600;
     color: var(--color-heading);
@@ -2354,7 +1848,7 @@ const faqSchema = {
     }
 
     .portal-sponsors__row {
-      gap: 1.25rem 1.75rem;
+      gap: 0.2rem 1.75rem;
     }
 
     .portal-sponsors__logo img {
@@ -2384,8 +1878,7 @@ const faqSchema = {
       align-items: end;
     }
 
-    .hero__content .container,
-    .story-section .container {
+    .hero__content .container {
       padding-inline: 1rem !important;
     }
 
@@ -2395,6 +1888,7 @@ const faqSchema = {
       align-items: flex-start;
       justify-content: flex-end;
       gap: 0;
+      padding-top: 6.5rem; /* Leaves a clear window onto the scene above the panel */
       padding-bottom: 1rem;
     }
 
@@ -2402,8 +1896,8 @@ const faqSchema = {
       width: min(100%, 24rem);
       max-width: min(100%, 24rem);
       gap: 0.4rem;
-      padding-block: 0.78rem 0.55rem;
-      padding-inline: 0.55rem;
+      padding-block: 0.95rem 0.45rem;
+      padding-inline: 0.7rem;
     }
 
     .hero__stack::before {
@@ -2453,7 +1947,7 @@ const faqSchema = {
     }
 
     .hero__actions {
-      margin-top: 0.35rem;
+      margin-top: 0.9rem;
       gap: 0.48rem;
     }
 
@@ -2501,13 +1995,7 @@ const faqSchema = {
       max-width: min(100%, 24rem);
       margin: 0 0 0.52rem;
       margin-left: 0;
-      animation: none;
       transform-origin: center top;
-    }
-
-    .section-heading {
-      width: 100%;
-      max-width: 100%;
     }
 
     .hero__scene-cue-label {
@@ -2545,113 +2033,18 @@ const faqSchema = {
       gap: 0.18rem;
     }
 
-    .hero__scene-cue-steps {
-      gap: 0.42rem;
-      padding-left: 0.2rem;
+    .hero__text-links {
+      gap: 0 1rem;
     }
 
-    .hero__scene-cue-step {
-      width: 0.42rem;
-      height: 0.42rem;
-      background: rgba(191, 219, 254, 0.36);
-    }
-
-    .story-header-grid {
-      grid-template-columns: 1fr;
-      gap: 1.2rem;
-    }
-
-    .story-media-panel {
-      order: -1;
-    }
-
-    .story-title {
-      font-size: clamp(1.8rem, 8.8vw, 2.45rem);
-      line-height: 1.02;
-      text-wrap: balance;
-    }
-
-    .story-lead,
-    .story-body {
-      font-size: 0.98rem;
-      line-height: 1.64;
-    }
-
-    .story-steps {
-      grid-template-columns: 1fr;
-      margin-top: 1.5rem;
-      gap: 1.2rem;
-    }
-
-    .story-step {
-      padding-top: 0.9rem;
-    }
-
-    .story-step__index {
-      margin-bottom: 0.4rem;
-      font-size: 0.74rem;
-    }
-
-    .story-step__title {
-      font-size: 0.98rem;
-    }
-
-    .story-step__desc {
-      margin-top: 0.25rem;
-      font-size: 0.93rem;
-      line-height: 1.55;
-    }
-
-    .story-capture-tip {
-      grid-template-columns: 1fr;
-      margin-top: 1.5rem;
-      padding-top: 1.1rem;
-      gap: 0.75rem;
-    }
-
-    .story-capture-tip__header {
-      align-items: flex-start;
-      gap: 0.65rem;
-    }
-
-    .story-capture-tip__logo {
-      width: 2.5rem;
-      height: 2.5rem;
-      border-radius: 0.75rem;
-    }
-
-    .story-capture-tip__title {
-      font-size: 0.95rem;
-    }
-
-    .story-capture-tip__body,
-    .story-capture-tip__note {
-      font-size: 0.9rem;
-      line-height: 1.52;
-    }
-
-    .story-capture-tip__footer {
-      justify-items: start;
-    }
-
-    .story-capture-tip__facts {
-      justify-content: flex-start;
-    }
-
-    .story-capture-tip__link {
-      justify-self: start;
-    }
-
-    .story-media__caption {
-      margin-top: 0.75rem;
-      font-size: 0.9rem;
-      line-height: 1.55;
+    .hero__text-link {
+      gap: 0.4rem;
+      font-size: 0.82rem;
     }
   }
 
   @media (max-width: 575.98px) {
-    .hero__content .container,
-    .story-section .container {
+    .hero__content .container {
       padding-inline: 0.8rem !important;
     }
 
@@ -2662,8 +2055,8 @@ const faqSchema = {
     .hero__stack {
       width: 100%;
       max-width: 100%;
-      padding-block: 0.72rem 0.5rem;
-      padding-inline: 0.48rem;
+      padding-block: 0.95rem 0.45rem;
+      padding-inline: 0.7rem;
     }
 
     .hero__stack::before {
@@ -2692,145 +2085,6 @@ const faqSchema = {
     .hero__scene-cue-icon {
       width: 1.9rem;
       height: 1.9rem;
-    }
-  }
-
-  /* ===========================
-    * Product Tour and Splat Editor
-    * =========================== */
-
-  .story-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.7rem 1.4rem;
-    margin-top: 1.35rem;
-  }
-
-  .story-channel-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--color-muted);
-    font-size: 0.92rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: color var(--transition-fast);
-  }
-
-  .story-channel-link:hover,
-  .story-channel-link:focus-visible {
-    color: var(--color-heading);
-  }
-
-  .story-channel-link__mark {
-    width: 1.05rem;
-    height: auto;
-    fill: currentColor;
-  }
-
-  .home-editor__media {
-    display: block;
-    overflow: hidden;
-    border-radius: var(--rounded-xl);
-  }
-
-  .home-editor__media:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-shadow);
-  }
-
-  .home-editor__media :global(.home-editor__shot) {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: var(--rounded-xl);
-    border: 1px solid var(--color-border-subtle);
-    background: var(--color-code-bg);
-  }
-
-  .home-editor__inset {
-    position: absolute;
-    right: 0.9rem;
-    bottom: 0.9rem;
-    width: 44%;
-    border-radius: var(--rounded-lg);
-    box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.22),
-      0 18px 40px rgba(0, 0, 0, 0.45);
-    transition: transform var(--transition-fast);
-  }
-
-  .home-editor__inset :global(.home-editor__shot) {
-    border: 0;
-    border-radius: var(--rounded-lg);
-  }
-
-  .home-editor__media:hover .home-editor__inset {
-    transform: translateY(-3px);
-  }
-
-  .home-editor__chip {
-    position: absolute;
-    top: 0.75rem;
-    left: 0.75rem;
-    padding: 0.3rem 0.65rem;
-    border-radius: var(--radius-pill);
-    background: rgba(8, 12, 20, 0.6);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
-    color: rgba(255, 255, 255, 0.9);
-    font-family: var(--font-display);
-    font-size: 0.64rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .home-editor__inset .home-editor__chip {
-    top: 0.5rem;
-    left: 0.5rem;
-  }
-
-  .home-editor__points {
-    display: grid;
-    gap: 0.7rem;
-    margin: 1.3rem 0 0;
-    padding: 0;
-    list-style: none;
-    color: var(--color-body);
-    line-height: 1.5;
-  }
-
-  .home-editor__points li {
-    display: flex;
-    align-items: baseline;
-    gap: 0.7rem;
-  }
-
-  .home-editor__points .bi {
-    flex: none;
-    color: var(--color-primary-link);
-  }
-
-  @media (max-width: 575.98px) {
-    .home-editor__inset {
-      right: 0.55rem;
-      bottom: 0.55rem;
-    }
-
-    .home-editor__chip {
-      top: 0.55rem;
-      left: 0.55rem;
-      padding: 0.24rem 0.55rem;
-      font-size: 0.58rem;
-    }
-
-    .home-editor__inset .home-editor__chip {
-      top: 0.35rem;
-      left: 0.35rem;
     }
   }
 </style>

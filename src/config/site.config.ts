@@ -14,7 +14,14 @@
  * - https://ogp.me/
  */
 
-import { REPO_OWNER, TWITTER_HANDLE, GITHUB_PROFILE_URL, GITHUB_REPO_URL, DISCORD_URL } from "@/constants/project";
+import {
+  REPO_OWNER,
+  TWITTER_HANDLE,
+  GITHUB_PROFILE_URL,
+  GITHUB_REPO_URL,
+  DISCORD_URL,
+  LATEST_RELEASE,
+} from "@/constants/project";
 
 // ============================================================================
 // Site Identity
@@ -107,7 +114,7 @@ export const SOFTWARE_APP = {
    * at build time via `getLatestVersion()` in the Seo.astro component.
    * This value is used as a fallback if the API call fails.
    */
-  softwareVersion: "0.5.4",
+  softwareVersion: LATEST_RELEASE.version,
 
   /**
    * Pricing. Source is free under GPLv3; the prebuilt Windows binary is sold
@@ -117,16 +124,20 @@ export const SOFTWARE_APP = {
   offers: {
     price: "30",
     priceCurrency: "USD",
+    /** Releases a purchase covers. Mirrors the portal's access window; update both together. */
+    releaseLine: "v0.5.x",
   },
 
   /** Download/source URL */
   downloadUrl: GITHUB_REPO_URL,
 
   /** Screenshot for rich results */
-  screenshot: "/static/lfstudio-screen.jpg",
+  screenshot: "/static/editor/hero-2400.webp",
 
   /** Feature list for rich snippets (matches homepage features) */
   featureList: [
+    "Camera tracking from video, 360° recordings and LiDAR captures",
+    "Training of 3D Gaussian splats and animated 4D Gaussian splats",
     "Python plugin system for panels, tools, overlays, and workflow extensions",
     "MCP integration for controllable editor, camera, render, and sequencer workflows",
     "High-performance C++23 and CUDA core for 3D Gaussian Splatting",
@@ -138,7 +149,7 @@ export const SOFTWARE_APP = {
   ],
 
   /** Hardware requirements */
-  memoryRequirements: "8 GB VRAM minimum",
+  memoryRequirements: "8 GB VRAM or more recommended",
   processorRequirements: "NVIDIA GPU (Compute Capability 7.5+)",
 
   /** License */

@@ -3,7 +3,10 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const homePageSource = readFileSync(resolve(process.cwd(), "src/pages/index.astro"), "utf8");
+const readSource = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+const homePageSource = readSource("src/pages/index.astro");
+const workflowSource = readSource("src/components/home/HomeWorkflow.astro");
+const editorSource = readSource("src/components/home/HomeEditor.astro");
 
 describe("homepage hero tablet layout", () => {
   it("keeps the hero compact across tablet and phone breakpoints", () => {
@@ -36,29 +39,55 @@ describe("homepage hero tablet layout", () => {
     expect(homePageSource).toContain(".hero__scene-cue {\n      width: 100%;\n      max-width: 100%;");
   });
 
-  it("uses the new Meihogen timelapse assets in the workflow panel", () => {
-    expect(homePageSource).toContain("<video");
-    expect(homePageSource).toContain('class="story-video"');
-    expect(homePageSource).toContain("src={`${base}videos/meihogen-homepage.mp4`}");
-    expect(homePageSource).toContain("poster={`${base}videos/meihogen-homepage-poster.jpg`}");
-    expect(homePageSource).toContain('type="video/mp4"');
-    expect(homePageSource).not.toContain("SmartVideo");
+  it("uses the Meihogen timelapse assets in the workflow section", () => {
+    expect(homePageSource).toContain("<HomeWorkflow");
+    expect(workflowSource).toContain("<video");
+    expect(workflowSource).toContain("src={`${base}videos/meihogen-homepage.mp4`}");
+    expect(workflowSource).toContain("poster={`${base}videos/meihogen-homepage-poster.jpg`}");
+    expect(workflowSource).toContain('type="video/mp4"');
+    expect(workflowSource).not.toContain("SmartVideo");
   });
 
   it("keeps LCP splat preview eager while reduced-motion users get manual video playback", () => {
     expect(homePageSource).toContain('previewLoading="eager"');
     expect(homePageSource).toContain('previewFetchPriority="high"');
-    expect(homePageSource).toContain('window.matchMedia("(prefers-reduced-motion: reduce)")');
-    expect(homePageSource).toContain('video.removeAttribute("autoplay");');
-    expect(homePageSource).toContain("video.controls = true;");
+    expect(workflowSource).toContain('window.matchMedia("(prefers-reduced-motion: reduce)")');
+    expect(workflowSource).not.toMatch(/<video[^>]*\sautoplay/);
+    expect(workflowSource).toContain('preload="none"');
+    expect(workflowSource).toContain("video.controls = true;");
   });
 
-  it("renders the workflow timelapse without the old framed story-media shell", () => {
-    expect(homePageSource).toContain(
-      ".story-media {\n    padding: 0;\n    border-radius: 0;\n    background: none;\n    border: none;\n    box-shadow: none;",
+  it("keeps the section anchors other pages and shared links point to", () => {
+    const sources = [
+      homePageSource,
+      editorSource,
+      workflowSource,
+      readSource("src/components/home/HomeRelease.astro"),
+      readSource("src/components/home/HomeSpecs.astro"),
+    ].join("\n");
+
+    ["tour", "editor", "workflow", "specs", "whats-new", "about-3dgs", "community", "portal-sponsors", "get"].forEach(
+      (id) => expect(sources).toContain(`id="${id}"`),
     );
-    expect(homePageSource).not.toContain(
-      ".story-media,\n    .platform-shell,\n    .plugins-shell {\n      padding: 1.15rem;\n      border-radius: 1.35rem;",
-    );
+  });
+
+  it("offers every selection tool in the editor stage as an accessible tab", () => {
+    expect(editorSource).toContain("SELECTION_TOOLS.map(");
+    expect(editorSource).toContain('role="tablist"');
+    expect(editorSource).toContain('role="tabpanel"');
+    expect(editorSource).toContain("ArrowDown: index + 1");
+    expect(editorSource).toContain("ArrowUp: index - 1");
+  });
+
+  it("shows the price on the Windows card and sends new users to sign-up", () => {
+    expect(homePageSource).toContain("From {windowsPrice}");
+    expect(homePageSource).toContain("const windowsPrice = `$${SOFTWARE_APP.offers.price}`;");
+    expect(homePageSource).toContain("href={LICHTFELD_SIGNUP_URL}");
+  });
+
+  it("reports scene loading in the hero chip instead of the viewer's own panel", () => {
+    expect(homePageSource).toContain('class="hero__scene-cue" data-state="loading"');
+    expect(homePageSource).toContain(".hero :global(.splat-loading .splat-loading__panel)");
+    expect(homePageSource).toContain("SPLAT_EVT_FALLBACK");
   });
 });

@@ -28,8 +28,17 @@ export const GITHUB_PROFILE_URL = `https://github.com/${REPO_OWNER}`;
 /** Main repository URL */
 export const GITHUB_REPO_URL = `${GITHUB_PROFILE_URL}/${REPO_NAME}`;
 
-/** Evergreen download portal for LichtFeld Studio binaries */
+/** Project wiki: hardware requirements, build guides, and dataset preparation */
+export const GITHUB_WIKI_URL = `${GITHUB_REPO_URL}/wiki`;
+
+/** Evergreen download portal for LichtFeld Studio binaries (opens on the member sign-in) */
 export const LICHTFELD_PORTAL_URL = "https://portal.lichtfeld.io";
+
+/** Where new users pick a tier and create an account. Signed-in members are sent to their dashboard. */
+export const LICHTFELD_SIGNUP_URL = `${LICHTFELD_PORTAL_URL}/signup/`;
+
+/** Public contact address, the same one the portal lists in its legal pages */
+export const CONTACT_EMAIL = "support@lichtfeld.io";
 
 // =============================================================================
 // Social & Community
@@ -41,12 +50,17 @@ export const DISCORD_URL = "https://discord.gg/NqwTqVYVmj";
 /** Official YouTube channel */
 export const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@lichtfeldstudio";
 
-/** Featured product-tour video. The still frame is served from public/static/,
- * so nothing reaches YouTube until a visitor clicks play. A newer tour needs
- * the id, the title, and that still replaced together. */
-export const TOUR_VIDEO_ID = "i-04z4_eqiU";
-export const TOUR_VIDEO_TITLE = "LichtFeld Studio - Everything it can do today";
-export const TOUR_VIDEO_WATCH_URL = `https://www.youtube.com/watch?v=${TOUR_VIDEO_ID}`;
+/** The newest release, as the homepage presents it. The still is served from
+ * public/, so nothing reaches YouTube until a visitor clicks play. A new
+ * release needs all of these replaced together, plus its blog post. */
+export const LATEST_RELEASE = {
+  version: "0.5.5",
+  videoId: "v_sRyB7LboA",
+  videoTitle: "LichtFeld Studio 0.5.5 - Official Release Overview",
+  /** Base-relative path, 1280 x 720. */
+  videoStill: "static/blog/lichtfeld-studio-v0-5-5-release.jpg",
+  postSlug: "release-lichtfeld-studio-v0-5-5",
+} as const;
 
 /** The editing tutorial series, in order. */
 export const EDITING_PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLHGFphDuz1bk";
@@ -55,7 +69,7 @@ export const EDITING_PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLHGF
 export const GAUSSIAN_SPLATKING_APP_STORE_URL = "https://apps.apple.com/de/app/gaussian-splatking/id6759175085";
 
 /** Gold sponsor website */
-export const VOLINGA_URL = "https://web.volinga.ai/";
+export const VOLINGA_URL = "https://www.volinga.ai/";
 
 /** Hardware sponsor website */
 export const TERSUS_URL = "https://www.tersus-gnss.com/";

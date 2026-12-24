@@ -94,10 +94,32 @@ let _releasePromise: Promise<ReleaseInfo | null> | null = null;
 // GITHUB API CLIENT
 // =================================================================================================
 
-/** An instance of the Octokit client, authenticated with a Personal Access Token. */
-const octokit = new Octokit({
+/** Octokit client, authenticated with a Personal Access Token when one is configured. */
+let octokit = new Octokit({
   auth: import.meta.env.GITHUB_TOKEN,
 });
+
+/**
+ * Runs a GitHub request and, if the configured token is rejected (401), repeats it
+ * without one. GitHub refuses even public data for an expired token, which would
+ * otherwise blank the stars, contributors and version across the site.
+ */
+async function withTokenFallback<T>(request: () => Promise<T>): Promise<T> {
+  try {
+    return await request();
+  } catch (error: unknown) {
+    const isRejectedToken = error instanceof Error && "status" in error && error.status === 401;
+
+    if (!isRejectedToken) {
+      throw error;
+    }
+
+    console.warn("GitHub rejected GITHUB_TOKEN (401). Renew it; continuing with anonymous requests.");
+    octokit = new Octokit();
+
+    return request();
+  }
+}
 
 // =================================================================================================
 // PUBLIC API
@@ -111,11 +133,13 @@ const octokit = new Octokit({
  */
 export async function getContributors(): Promise<Contributor[]> {
   try {
-    const contributors = await octokit.paginate(octokit.repos.listContributors, {
-      owner: REPO_OWNER,
-      repo: REPO_NAME,
-      per_page: 100,
-    });
+    const contributors = await withTokenFallback(() =>
+      octokit.paginate(octokit.repos.listContributors, {
+        owner: REPO_OWNER,
+        repo: REPO_NAME,
+        per_page: 100,
+      }),
+    );
 
     // Use reduce to filter out bots and incomplete data, and to map to our Contributor type.
     // This ensures the returned array is strictly of type Contributor[].
@@ -158,10 +182,12 @@ export interface RepoStats {
  */
 export async function getRepoStats(): Promise<RepoStats | null> {
   try {
-    const { data } = await octokit.repos.get({
-      owner: REPO_OWNER,
-      repo: REPO_NAME,
-    });
+    const { data } = await withTokenFallback(() =>
+      octokit.repos.get({
+        owner: REPO_OWNER,
+        repo: REPO_NAME,
+      }),
+    );
 
     return {
       stars: data.stargazers_count,
@@ -182,11 +208,13 @@ export async function getRepoStats(): Promise<RepoStats | null> {
  */
 async function fetchLatestTag(): Promise<ReleaseInfo | null> {
   try {
-    const { data: tags } = await octokit.repos.listTags({
-      owner: REPO_OWNER,
-      repo: REPO_NAME,
-      per_page: 1, // We only need the most recent tag
-    });
+    const { data: tags } = await withTokenFallback(() =>
+      octokit.repos.listTags({
+        owner: REPO_OWNER,
+        repo: REPO_NAME,
+        per_page: 1, // We only need the most recent tag
+      }),
+    );
 
     if (tags.length === 0) {
       console.warn("No tags found for the repository. Using default version.");
@@ -262,10 +290,12 @@ export async function getLatestRelease(): Promise<ReleaseInfo | null> {
   // Start the fetch and cache the promise
   _releasePromise = (async (): Promise<ReleaseInfo | null> => {
     try {
-      const { data: release } = await octokit.repos.getLatestRelease({
-        owner: REPO_OWNER,
-        repo: REPO_NAME,
-      });
+      const { data: release } = await withTokenFallback(() =>
+        octokit.repos.getLatestRelease({
+          owner: REPO_OWNER,
+          repo: REPO_NAME,
+        }),
+      );
 
       // Parse the version from the tag name (strip 'v' prefix if present)
       const version = release.tag_name.replace(/^v/, "");
@@ -356,11 +386,13 @@ export async function getLatestVersion(): Promise<string> {
 export async function getReleaseDownloadStats(): Promise<DownloadStatsTotal> {
   try {
     // Fetch all releases with pagination
-    const releases = await octokit.paginate(octokit.repos.listReleases, {
-      owner: REPO_OWNER,
-      repo: REPO_NAME,
-      per_page: 100,
-    });
+    const releases = await withTokenFallback(() =>
+      octokit.paginate(octokit.repos.listReleases, {
+        owner: REPO_OWNER,
+        repo: REPO_NAME,
+        per_page: 100,
+      }),
+    );
 
     // Filter out draft releases and transform to our format
     const releaseStats: ReleaseDownloadStats[] = releases

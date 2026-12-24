@@ -9,7 +9,7 @@
  *  - Highlights active items with a custom 'is-active' class.
  */
 import { withBase } from "@/utils/navigation";
-import { GITHUB_REPO_URL, DISCORD_URL, LICHTFELD_PORTAL_URL, YOUTUBE_CHANNEL_URL } from "@/constants/project";
+import { GITHUB_REPO_URL, DISCORD_URL, LICHTFELD_SIGNUP_URL, YOUTUBE_CHANNEL_URL } from "@/constants/project";
 
 const { bountiesHref } = Astro.props as { bountiesHref: string };
 
@@ -64,10 +64,10 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
     <a href={ROUTES.editor} class:list={["nav-menu__link", { "is-active": isEditorActive }]}>Editor</a>
   </li>
 
-  <!-- Get the app (download portal) -->
+  <!-- Get the app (portal sign-up; members are redirected to their dashboard) -->
   <li class="nav-menu__item nav-menu__item--cta">
     <a
-      href={LICHTFELD_PORTAL_URL}
+      href={LICHTFELD_SIGNUP_URL}
       target="_blank"
       rel="noopener noreferrer"
       class="nav-menu__link nav-menu__link--cta"
@@ -314,7 +314,7 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.55rem 0.7rem;
+    padding: 0.55rem 0.58rem;
     color: var(--color-body);
     font-size: 0.95rem;
     font-weight: 700;

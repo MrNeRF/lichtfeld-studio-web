@@ -173,6 +173,54 @@ describe("SuperSplatViewer render-on-demand policy", () => {
   });
 });
 
+describe("SuperSplatViewer splat sorting", () => {
+  /** Builds a viewer around a fake sorter and returns a function that reports a finished sort. */
+  function createViewer({ isSuspended = false, hasSorter = true } = {}) {
+    let reportSorted = () => {};
+    const sorter = {
+      on: (_name: string, handler: () => void) => {
+        reportSorted = handler;
+      },
+    };
+    const viewer = Object.create(SuperSplatViewer.prototype) as SuperSplatViewer & {
+      _app: { renderNextFrame: boolean };
+      _hasSortedSplats: boolean;
+      _splatEntity: { gsplat: { instance: { sorter: typeof sorter | null } } };
+      _suspensionManager: { isSuspended: boolean };
+      _watchSplatSorting: () => void;
+    };
+
+    viewer._app = { renderNextFrame: false };
+    viewer._hasSortedSplats = false;
+    viewer._splatEntity = { gsplat: { instance: { sorter: hasSorter ? sorter : null } } };
+    viewer._suspensionManager = { isSuspended };
+    viewer._watchSplatSorting();
+
+    return { viewer, reportSorted: () => reportSorted() };
+  }
+
+  it("draws a new frame when a sort result arrives", () => {
+    const { viewer, reportSorted } = createViewer();
+
+    expect(viewer._hasSortedSplats).toBe(false);
+    reportSorted();
+    expect(viewer._hasSortedSplats).toBe(true);
+    expect(viewer._app.renderNextFrame).toBe(true);
+  });
+
+  it("does not draw while suspended", () => {
+    const { viewer, reportSorted } = createViewer({ isSuspended: true });
+
+    reportSorted();
+    expect(viewer._hasSortedSplats).toBe(true);
+    expect(viewer._app.renderNextFrame).toBe(false);
+  });
+
+  it("does not wait for a sort when there is no sorter", () => {
+    expect(createViewer({ hasSorter: false }).viewer._hasSortedSplats).toBe(true);
+  });
+});
+
 describe("SuperSplatViewer exported animation input handoff", () => {
   it("stops scene autoplay before forwarding user input activity", () => {
     const calls: string[] = [];
@@ -373,7 +421,10 @@ describe("SuperSplatViewer exported animation camera setup", () => {
       _sceneAnimationTarget?: Vec3;
       _cameraEntity?: Entity;
       _initCamera: () => void;
-      _createPoseFromPositionTarget: (position: Vec3, target: Vec3) => {
+      _createPoseFromPositionTarget: (
+        position: Vec3,
+        target: Vec3,
+      ) => {
         position: Vec3;
         angles: Vec3;
         focusDistance: number;

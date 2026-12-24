@@ -1,0 +1,378 @@
+---
+/**
+ * HomeWorkflow.astro
+ *
+ * Homepage section for the two jobs around editing: training a scene and
+ * automating the app. Each gets a wide visual, a training timelapse and a
+ * working plugin snippet, on alternating sides.
+ */
+import { getCollection } from "astro:content";
+import { Code } from "astro:components";
+import SectionKicker from "@/components/home/SectionKicker.astro";
+import splatKingLogo from "@/assets/gaussian-splatking-logo.jpg";
+import { GAUSSIAN_SPLATKING_APP_STORE_URL, GITHUB_WIKI_URL } from "@/constants/project";
+import { ANALYTICS_EVENTS } from "@/utils/analytics";
+
+interface Props {
+  /** Base-aware URLs of the plugin registry and the plugin docs. */
+  pluginsHref: string;
+  docsHref: string;
+}
+
+const { pluginsHref, docsHref } = Astro.props;
+const base = import.meta.env.BASE_URL;
+
+const plugins = await getCollection("plugins");
+
+const pluginExamples = [
+  { name: "SpaceMouse", text: "Fly through scenes with a 3Dconnexion SpaceMouse" },
+  { name: "Measurement", text: "3D measurement tools for your scenes" },
+  { name: "Looking Glass Viewer", text: "View splats on a holographic display" },
+  { name: "SuperSplat", text: "Upload finished scenes to SuperSplat" },
+];
+
+/** From the soft delete example in the plugin guide (src/content/docs/guide.md). */
+const snippet = `import lichtfeld as lf
+
+scene = lf.get_scene()
+
+for node in scene.get_nodes():
+    splats = node.splat_data()
+    if splats is None:
+        continue
+
+    # Hide nearly transparent splats
+    opacity = splats.get_opacity()
+    splats.soft_delete(opacity < 0.1)
+
+scene.notify_changed()`;
+---
+
+<section id="workflow" class="home-workflow" aria-labelledby="workflow-heading">
+  <div class="container content-frame px-4">
+    <SectionKicker label="Workflow" anchor="workflow" anchorLabel="Link to workflow section" />
+    <h2 id="workflow-heading" class="section-title section-title--display home-workflow__title">
+      From training run to finished scene in one app
+    </h2>
+
+    <article class="home-workflow__row">
+      <div class="home-workflow__visual">
+        <video
+          class="home-workflow__video"
+          poster={`${base}videos/meihogen-homepage-poster.jpg`}
+          width="960"
+          height="540"
+          muted
+          loop
+          playsinline
+          preload="none"
+          aria-label="Timelapse of a scene taking shape during training"
+        >
+          <source src={`${base}videos/meihogen-homepage.mp4`} type="video/mp4" />
+        </video>
+      </div>
+      <div class="home-workflow__copy">
+        <h3 class="home-workflow__heading">Train on your own GPU</h3>
+        <p>
+          Drop in a video and LichtFeld Studio tracks the cameras, then trains the scene while you watch. COLMAP
+          datasets and LiDAR captures work too. Stop when you like and resume from the checkpoint.
+        </p>
+        <p>The same run works without the interface, for servers and batch jobs:</p>
+        <code class="home-workflow__command" tabindex="0">LichtFeld-Studio -d garden -o out --headless</code>
+        <a
+          class="section-link"
+          href={GITHUB_WIKI_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+          data-analytics-prop-placement="home_workflow"
+          data-analytics-prop-target="setup_guide"
+        >
+          Read the setup guide
+        </a>
+      </div>
+    </article>
+
+    <article class="home-workflow__row home-workflow__row--flip">
+      <div class="home-workflow__copy">
+        <h3 class="home-workflow__heading">Automate it in Python</h3>
+        <p>
+          Plugins add panels, tools and batch jobs that work on the open scene. Through MCP, scripts and AI agents can
+          control the app from outside.
+        </p>
+        <dl class="home-workflow__plugins">
+          {
+            pluginExamples.map((plugin) => (
+              <div>
+                <dt>{plugin.name}</dt>
+                <dd>{plugin.text}</dd>
+              </div>
+            ))
+          }
+        </dl>
+        <a
+          class="section-link"
+          href={pluginsHref}
+          data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+          data-analytics-prop-placement="home_workflow"
+          data-analytics-prop-target="plugins"
+        >
+          Browse all {plugins.length} plugins
+        </a>
+      </div>
+      <figure class="home-workflow__visual home-workflow__code">
+        <Code code={snippet} lang="python" theme="github-dark-default" />
+        <figcaption>
+          Hides nearly transparent splats in every model of the scene.
+          <a href={docsHref}>Plugin docs</a>
+        </figcaption>
+      </figure>
+    </article>
+
+    <aside class="home-workflow__capture" aria-labelledby="capture-tip-heading">
+      <img src={splatKingLogo.src} alt="" width="56" height="56" loading="lazy" decoding="async" />
+      <div>
+        <h3 id="capture-tip-heading">Capturing on iPhone?</h3>
+        <p>Gaussian SplatKing records 4K footage, sensor data and optional LiDAR depth, ready for reconstruction.</p>
+      </div>
+      <a
+        class="section-link"
+        href={GAUSSIAN_SPLATKING_APP_STORE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="View Gaussian SplatKing on the App Store"
+        data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+        data-analytics-prop-placement="home_capture_tip"
+        data-analytics-prop-target="gaussian_splatking_app_store"
+      >
+        View on the App Store
+      </a>
+    </aside>
+  </div>
+</section>
+
+<script>
+  /**
+   * Plays the timelapse only while it is on screen, so it neither downloads nor
+   * decodes before a visitor reaches it. Reduced motion gets manual playback.
+   */
+  function initTimelapse(video: HTMLVideoElement): void {
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReducedMotion || !("IntersectionObserver" in window)) {
+      video.controls = true;
+
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // Fast scrolling can queue several changes; only the last one is current.
+        if (!entries[entries.length - 1].isIntersecting) {
+          video.pause();
+
+          return;
+        }
+
+        video.play().catch((error: DOMException) => {
+          // Leaving the viewport mid-start aborts play(); only a refused autoplay needs controls.
+          if (error.name === "NotAllowedError") {
+            video.controls = true;
+          }
+        });
+      },
+      { threshold: 0.25 },
+    );
+
+    observer.observe(video);
+  }
+
+  document.querySelectorAll<HTMLVideoElement>(".home-workflow__video").forEach(initTimelapse);
+</script>
+
+<style>
+  .home-workflow {
+    scroll-margin-top: var(--nav-height);
+  }
+
+  .home-workflow .container {
+    padding-block: clamp(3rem, 6vw, 5rem) clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  .home-workflow__title {
+    max-width: 22ch;
+  }
+
+  .home-workflow__row {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    gap: 1.6rem clamp(2rem, 4.5vw, 3.6rem);
+    align-items: center;
+    margin-top: clamp(2.2rem, 4vw, 3.2rem);
+  }
+
+  .home-workflow__row--flip {
+    grid-template-columns: minmax(0, 4.6fr) minmax(0, 6.4fr);
+    margin-top: clamp(3rem, 6vw, 5rem);
+  }
+
+  .home-workflow__visual {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .home-workflow__video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--rounded-xl);
+    background: var(--color-code-bg);
+  }
+
+  .home-workflow__heading {
+    margin: 0;
+    color: var(--color-heading);
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .home-workflow__copy p {
+    margin: 0.9rem 0 0;
+    color: var(--color-body);
+    line-height: 1.7;
+  }
+
+  .home-workflow__copy .section-link {
+    margin-top: 1.5rem;
+  }
+
+  .home-workflow__command {
+    display: block;
+    overflow-x: auto;
+    margin-top: 0.9rem;
+    padding: 0.75rem 0;
+    border-block: 1px solid var(--color-border-subtle);
+    color: var(--color-heading);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .home-workflow__command:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-shadow);
+  }
+
+  /* Shiki sets its own background inline */
+  .home-workflow__code :global(pre) {
+    overflow-x: auto;
+    margin: 0;
+    padding: clamp(1.1rem, 2.6vw, 2rem);
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--rounded-xl);
+    background-color: var(--color-code-bg) !important;
+    font-family: var(--font-mono);
+    font-size: clamp(0.82rem, 1.2vw, 0.95rem);
+    line-height: 1.75;
+  }
+
+  .home-workflow__code :global(pre:focus-visible) {
+    outline: 2px solid var(--color-primary-link);
+    outline-offset: 2px;
+  }
+
+  .home-workflow__code figcaption {
+    margin-top: 0.8rem;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+
+  .home-workflow__code figcaption a {
+    color: var(--color-primary-link);
+    font-weight: 600;
+  }
+
+  .home-workflow__plugins {
+    margin: 1.3rem 0 0;
+  }
+
+  .home-workflow__plugins div {
+    padding-block: 0.65rem;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .home-workflow__plugins div:last-child {
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .home-workflow__plugins dt {
+    color: var(--color-heading);
+    font-weight: 700;
+    line-height: 1.45;
+  }
+
+  .home-workflow__plugins dd {
+    margin: 0;
+    color: var(--color-body);
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  .home-workflow__capture {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 1rem 1.2rem;
+    align-items: center;
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+    padding-block: 1.3rem;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .home-workflow__capture img {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.8rem;
+  }
+
+  .home-workflow__capture h3 {
+    margin: 0;
+    color: var(--color-heading);
+    font-size: 1.05rem;
+    line-height: 1.35;
+  }
+
+  .home-workflow__capture p {
+    margin: 0.15rem 0 0;
+    color: var(--color-body);
+    line-height: 1.55;
+  }
+
+  /* Below desktop each visual and its copy take the full width */
+  @media (max-width: 991.98px) {
+    .home-workflow__row,
+    .home-workflow__row--flip {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 575.98px) {
+    .home-workflow__command {
+      font-size: 0.74rem;
+    }
+
+    .home-workflow__capture {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .home-workflow__capture .section-link {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+</style>

@@ -143,8 +143,12 @@
  * data-theme (resolving "auto" to the OS preference), so overriding
  * [data-theme="dark"] is sufficient; a prefers-color-scheme fallback
  * covers the rare no-JS case.
+ *
+ * [data-surface="dark"] gives a single section the same tokens, so shared
+ * patterns inside it stay readable while the page is light.
  * =========================== */
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+[data-surface="dark"] {
   color-scheme: dark;
 
   --color-primary: #2f6bff;
@@ -164,6 +168,7 @@
   --color-border-subtle: rgba(255, 255, 255, 0.1);
   --color-border-hover: rgba(122, 162, 255, 0.42);
   --focus-ring: rgba(122, 162, 255, 0.35);
+  --focus-shadow: 0 0 0 3px var(--focus-ring);
   --color-text: #e6e9ee;
   --color-text-hover: #ffffff;
   --color-background: rgba(20, 22, 27, 0.82);
@@ -1011,6 +1016,14 @@ section.py-5 > .container {
   line-height: 1.02;
 }
 
+/* The larger headline that opens a full-width homepage section */
+.section-title--display {
+  font-size: clamp(2.15rem, 5vw, 3.75rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
 .section-copy {
   margin: 0;
   color: var(--color-body);
@@ -1071,6 +1084,39 @@ section.py-5 > .container {
 @media (max-width: 767.98px) {
   .section-head {
     flex-direction: column;
+  }
+}
+
+/* Section opener: headline on the left, summary and links on the right */
+.section-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 1.4rem 2.5rem;
+  align-items: end;
+}
+
+.section-intro__lead {
+  margin: 0;
+  color: var(--color-body-strong);
+  font-size: 1.08rem;
+  line-height: 1.7;
+}
+
+.section-intro__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.4rem;
+  margin-top: 1.1rem;
+}
+
+@media (max-width: 991.98px) {
+  .section-intro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .section-intro__lead {
+    max-width: 42rem;
   }
 }
 
@@ -1260,6 +1306,10 @@ section.py-5 > .container {
   margin: 0.45rem 0 0;
   color: var(--color-body);
   line-height: 1.65;
+}
+
+.faq-item__answer a {
+  color: var(--color-primary-link);
 }
 
 @media (max-width: 991.98px) {

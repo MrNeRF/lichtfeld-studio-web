@@ -6,6 +6,12 @@ order: 1
 
 # Plugin Developer Guide
 
+The native `lichtfeld` module runs inside LichtFeld Studio's embedded Python
+runtime: use the integrated Python console, an app-run script, or a plugin.
+The `.pyi` SDK files provide editor completion; they are not an importable
+implementation for a system Python interpreter. Use `lf.help()` and
+`help(lf.Tensor.linspace)` in the app to inspect the running build.
+
 LichtFeld Studio plugins extend the application with panels, operators, tools, signals, and capabilities. Plugins live in `~/.lichtfeld/plugins/` and are just Python packages with a small manifest and entrypoint.
 
 ## Learning path
@@ -14,11 +20,12 @@ Read the examples in this order:
 
 | Step | Goal | Example |
 |---|---|---|
-| 1 | Pure immediate-mode panel with `draw(ui)` only | [`examples/01_draw_only.py`](https://github.com/MrNeRF/LichtFeld-Studio/tree/master/docs/plugins/examples/01_draw_only.py) |
-| 2 | Add shell, styling, and periodic updates without rewriting `draw(ui)` | [`examples/02_status_bar_mixed.py`](https://github.com/MrNeRF/LichtFeld-Studio/tree/master/docs/plugins/examples/02_status_bar_mixed.py) |
-| 3 | Build a full hybrid panel with template, RCSS, data model, DOM hooks, and embedded `draw(ui)` | [`examples/03_hybrid_plugin/`](https://github.com/MrNeRF/LichtFeld-Studio/tree/master/docs/plugins/examples/03_hybrid_plugin/) |
-| 4 | Explore focused feature demos | [`examples/README.md`](https://github.com/MrNeRF/LichtFeld-Studio/tree/master/docs/plugins/examples/README.md) |
-| 5 | See an end-to-end multi-file plugin | [`examples/full_plugin/`](https://github.com/MrNeRF/LichtFeld-Studio/tree/master/docs/plugins/examples/full_plugin/) |
+| 1 | Pure immediate-mode panel with `draw(ui)` only | [`examples/01_draw_only.py`](https://github.com/MrNeRF/LichtFeld-Studio/blob/v0.5.5/docs/plugins/examples/01_draw_only.py) |
+| 2 | Add shell and styling without rewriting `draw(ui)`; use periodic updates only for animation-like UI | [`examples/02_status_bar_mixed.py`](https://github.com/MrNeRF/LichtFeld-Studio/blob/v0.5.5/docs/plugins/examples/02_status_bar_mixed.py) |
+| 3 | Build a dirty-policy retained panel with an RML data model and `RuntimeState` subscriptions | [Reactive retained panels](#reactive-retained-panels) |
+| 4 | Build a full hybrid panel with template, RCSS, data model, DOM hooks, and embedded `draw(ui)` | [`examples/03_hybrid_plugin/`](https://github.com/MrNeRF/LichtFeld-Studio/tree/v0.5.5/docs/plugins/examples/03_hybrid_plugin/) |
+| 5 | Explore focused feature demos | [`examples/README.md`](https://github.com/MrNeRF/LichtFeld-Studio/blob/v0.5.5/docs/plugins/examples/README.md) |
+| 6 | See an end-to-end multi-file plugin | [`examples/full_plugin/`](https://github.com/MrNeRF/LichtFeld-Studio/tree/v0.5.5/docs/plugins/examples/full_plugin/) |
 
 The key idea is that `lf.ui.Panel` is one public base class that scales from the smallest `draw(ui)` panel to full retained/hybrid UI. You do not need to switch APIs or rewrite the panel body when you add advanced features.
 
@@ -106,12 +113,10 @@ from .panels.main_panel import MainPanel
 
 _classes = [MainPanel]
 
-
 def on_load():
     for cls in _classes:
         lf.register_class(cls)
     lf.log.info("my_plugin loaded")
-
 
 def on_unload():
     for cls in reversed(_classes):
@@ -129,7 +134,6 @@ This is the smallest useful panel:
 
 ```python
 import lichtfeld as lf
-
 
 class HelloPanel(lf.ui.Panel):
     id = "hello_world.main_panel"
@@ -151,13 +155,12 @@ class HelloPanel(lf.ui.Panel):
 
 That alone is enough to ship a plugin panel. Keep state on `self`, render with `draw(ui)`, and register the class in `on_load()`.
 
-See the full version in [`examples/01_draw_only.py`](https://github.com/MrNeRF/LichtFeld-Studio/tree/master/docs/plugins/examples/01_draw_only.py).
+See the full version in [`examples/01_draw_only.py`](https://github.com/MrNeRF/LichtFeld-Studio/blob/v0.5.5/docs/plugins/examples/01_draw_only.py).
 
 ### Panel attributes
 
 ```python
 import lichtfeld as lf
-
 
 class MyPanel(lf.ui.Panel):
     id = "my_plugin.panel"
@@ -175,6 +178,7 @@ class MyPanel(lf.ui.Panel):
     template = ""
     style = ""
     height_mode = lf.ui.PanelHeightMode.FILL
+    update_policy = "dirty"
     update_interval_ms = 100
 
     @classmethod
@@ -185,24 +189,11 @@ class MyPanel(lf.ui.Panel):
         ui.label("Content here")
 ```
 
-| Attribute | Type | Default | Description |
-|---|---|---|---|
-| `id` | `str` | `module.qualname` | Unique panel identifier. Used for replacement, visibility, and API lookups. |
-| `label` | `str` | `""` | Display name in the UI. Falls back to `id` when empty. |
-| `space` | `lf.ui.PanelSpace` | `lf.ui.PanelSpace.MAIN_PANEL_TAB` | Where the panel appears when `parent` is empty. |
-| `parent` | `str` | `""` | Parent panel id. When set, the panel embeds as a collapsible section and must not also override `space`. |
-| `order` | `int` | `100` | Sort order within its space. Lower values appear earlier. |
-| `options` | `set[lf.ui.PanelOption]` | `set()` | Panel options such as `lf.ui.PanelOption.DEFAULT_CLOSED` and `lf.ui.PanelOption.HIDE_HEADER`. |
-| `poll_dependencies` | `set[lf.ui.PollDependency]` | `{SCENE, SELECTION, TRAINING}` | Which app-state changes should re-run `poll()`. |
-| `size` | `tuple[float, float] \| None` | `None` | Initial width/height hint, mainly useful for floating panels. |
-| `template` | `str \| os.PathLike[str]` | `""` | Optional retained RML template. Use an absolute path for plugin-local files. |
-| `style` | `str` | `""` | Optional inline RCSS appended to the retained document. This is RCSS text, not a file path. |
-| `height_mode` | `lf.ui.PanelHeightMode` | `lf.ui.PanelHeightMode.FILL` | `FILL` or `CONTENT` for retained panels. |
-| `update_interval_ms` | `int` | `100` | Update cadence for retained/hybrid `on_update()` work. |
-
-The panel API is strict in v1: use the enum values above, not string literals.
-
-Panel definitions are validated eagerly. Invalid enum values, removed legacy fields, retained-only settings in `VIEWPORT_OVERLAY`, and conflicting fields such as `parent` plus explicit `space` raise `ValueError`, `TypeError`, or `AttributeError` during `lf.register_class()`.
+See [panel metadata and lifecycle](/docs/plugin-reference/#panel) for defaults,
+validation rules, retained hooks, and reactive updates. Use `id`,
+`poll_dependencies`, and `lf.ui.PanelSpace`/`PanelOption`/`PanelHeightMode`
+enums. Removed legacy fields and string enum values are rejected during
+`lf.register_class()`.
 
 ### Step 2: add shell and retained behavior without rewriting `draw(ui)`
 
@@ -211,12 +202,12 @@ The unified API is designed for progressive disclosure. You can keep `draw(ui)` 
 ```python
 import lichtfeld as lf
 
-
 class StatusBarPanel(lf.ui.Panel):
     id = "my_plugin.status"
     label = "Build Up 2"
     space = lf.ui.PanelSpace.STATUS_BAR
     height_mode = lf.ui.PanelHeightMode.CONTENT
+    update_policy = "interval"
     update_interval_ms = 120
     style = """
 body.status-bar-panel { padding: 0 12dp; }
@@ -240,12 +231,64 @@ What changes here:
 
 - `style` adds inline RCSS.
 - `height_mode` controls how the retained shell sizes itself.
-- `on_update()` adds periodic behavior.
+- `on_update()` adds periodic behavior for this status-bar animation example.
 - `draw(ui)` still renders the actual content.
 
-This is the normal upgrade path. You do not need to rewrite the panel as full DOM/RML just because you added styling or retained hooks.
+This is useful for UI that must advance on time, such as a progress animation. Most data-driven panels should not poll; use a dirty-policy retained panel instead.
 
-See the full version in [`examples/02_status_bar_mixed.py`](https://github.com/MrNeRF/LichtFeld-Studio/tree/master/docs/plugins/examples/02_status_bar_mixed.py).
+See the full version in [`examples/02_status_bar_mixed.py`](https://github.com/MrNeRF/LichtFeld-Studio/blob/v0.5.5/docs/plugins/examples/02_status_bar_mixed.py).
+
+### Reactive retained panels
+
+For normal retained panels, make updates explicit. Set `update_policy = "dirty"` and use `PanelStateBinding` to connect runtime-state changes to model invalidation. This keeps subscription lifetime, refresh work, and RML dirtying in one place.
+
+```python
+from pathlib import Path
+import lichtfeld as lf
+from lfs_plugins.ui import RuntimeState, PanelStateBinding
+
+MODEL_NAME = "my_plugin_scene_summary"
+
+class SceneSummaryPanel(lf.ui.Panel):
+    id = "my_plugin.scene_summary"
+    label = "Scene Summary"
+    space = lf.ui.PanelSpace.MAIN_PANEL_TAB
+    template = str(Path(__file__).resolve().with_name("scene_summary.rml"))
+    height_mode = lf.ui.PanelHeightMode.CONTENT
+    update_policy = "dirty"
+
+    def __init__(self):
+        self._handle = None
+        self._store_binding = PanelStateBinding()
+        self._title = "No scene"
+
+    def on_bind_model(self, ctx):
+        model = ctx.create_data_model(MODEL_NAME)
+        if model is None:
+            return
+        model.bind_func("title", lambda: self._title)
+        self._handle = model.get_handle()
+
+    def on_mount(self, doc):
+        self._store_binding.set_handle(self._handle).watch(
+            RuntimeState.scene_generation,
+            RuntimeState.selection_generation,
+            refresh=self._refresh_summary,
+            dirty="title",
+            immediate=True,
+        )
+
+    def on_unmount(self, doc):
+        self._store_binding.close()
+        doc.remove_data_model(MODEL_NAME)
+        self._handle = None
+
+    def _refresh_summary(self):
+        scene = lf.get_scene()
+        self._title = getattr(scene, "name", "Scene") if scene else "No scene"
+```
+
+Use this pattern when panel content depends on scene, selection, training, language, task progress, or active tool state. The low-level `RuntimeState.<field>.subscribe(...)` API exists for non-panel code, but retained panels should normally use `PanelStateBinding`.
 
 ### Retained shells and template resolution
 
@@ -271,7 +314,7 @@ from pathlib import Path
 template = str(Path(__file__).resolve().with_name("main_panel.rml"))
 ```
 
-When a template file exists at `main_panel.rml`, LichtFeld automatically looks for a sibling `main_panel.rcss` file and loads it as the base stylesheet for that document.
+When a template file exists at `main_panel.rml`, LichtFeld automatically looks for a sibling `main_panel.rcss` file and loads it as the base stylesheet for that document. A sibling `main_panel.theme.rcss` file is also loaded for palette-dependent overrides.
 
 ### Which styling path should you use?
 
@@ -292,7 +335,6 @@ from pathlib import Path
 import lichtfeld as lf
 
 MODEL_NAME = "my_plugin_hybrid"
-
 
 class HybridPanel(lf.ui.Panel):
     id = "my_plugin.hybrid"
@@ -327,12 +369,12 @@ Key retained hooks:
 - `on_bind_model(ctx)`: create and bind a retained data model before the document loads.
 - `on_mount(doc)`: wire DOM listeners or build dynamic DOM content after the document mounts.
 - `on_unmount(doc)`: clean up document-local state.
-- `on_update(doc)`: periodic updates while the panel is visible. Return `True` to mark content dirty.
+- `on_update(doc)`: retained update hook. It is periodic for `update_policy = "interval"` and invalidation-driven for `update_policy = "dirty"`. Return `True` to mark content dirty.
 - `on_scene_changed(doc)`: respond to active scene generation changes.
 
 To mix retained and immediate content, include `<div id="im-root"></div>` somewhere in your template. `draw(ui)` will render into that node.
 
-See the complete multi-file example in [`examples/03_hybrid_plugin/`](https://github.com/MrNeRF/LichtFeld-Studio/tree/master/docs/plugins/examples/03_hybrid_plugin/).
+See the complete multi-file example in [`examples/03_hybrid_plugin/`](https://github.com/MrNeRF/LichtFeld-Studio/tree/v0.5.5/docs/plugins/examples/03_hybrid_plugin/).
 
 ### Panel spaces
 
@@ -343,6 +385,8 @@ See the complete multi-file example in [`examples/03_hybrid_plugin/`](https://gi
 | `VIEWPORT_OVERLAY` | Drawn over the 3D viewport. |
 | `SCENE_HEADER` | Header area above the scene tree. |
 | `FLOATING` | Free-floating window. |
+| `BOTTOM_DOCK` | Bottom dock area. |
+| `LEFT_DOCK` | Left dock area. |
 | `STATUS_BAR` | Bottom status bar. |
 
 ### Embedding in an existing tab
@@ -381,7 +425,6 @@ Registering a panel with the same `id` as an existing panel replaces it. This is
 
 ```python
 import lichtfeld as lf
-
 
 class MyTrainingPanel(lf.ui.Panel):
     id = "lfs.training"
@@ -440,14 +483,13 @@ def draw(self, ui):
             grid.button(item.name)
 ```
 
-See [examples/README.md(https://github.com/MrNeRF/LichtFeld-Studio/tree/master/docs/plugins/examples/README.md) for the recommended progression through the example files.
+See [examples/README.md](https://github.com/MrNeRF/LichtFeld-Studio/blob/v0.5.5/docs/plugins/examples/README.md) for the recommended progression through the example files.
 
 ### Example: viewport overlay
 
 ```python
 import lichtfeld as lf
-from lfs_plugins.ui.state import AppState
-
+from lfs_plugins.ui import RuntimeState
 
 class StatsOverlay(lf.ui.Panel):
     label = "Stats"
@@ -456,98 +498,59 @@ class StatsOverlay(lf.ui.Panel):
 
     @classmethod
     def poll(cls, context) -> bool:
-        return AppState.has_scene.value
+        return context.has_scene
 
     def draw(self, ui):
-        n = AppState.num_gaussians.value
-        ui.draw_text(10, 10, f"Gaussians: {n:,}", (1.0, 1.0, 1.0, 0.8))
+        n = RuntimeState.num_gaussians.value
+        x, y = ui.get_viewport_pos()
+        ui.draw_text(x + 10, y + 10, f"Gaussians: {n:,}", (1.0, 1.0, 1.0, 0.8))
 ```
 
 ### Displaying GPU tensors
 
-Use `image_tensor` to render a CUDA tensor directly in a panel with no manual texture management:
+Panel `draw(ui)` receives `lf.ui.RmlUILayout`. Keep a `DynamicTexture` on
+the panel and use its opaque Vulkan texture `id` with `ui.image()`:
 
 ```python
 class PreviewPanel(lf.ui.Panel):
+    id = "my_plugin.preview"
     label = "Preview"
     space = lf.ui.PanelSpace.FLOATING
 
-    def draw(self, ui):
-        tensor = lf.Tensor.rand([256, 256, 3], device="cuda")
-        ui.image_tensor("my_preview", tensor, (256, 256))
-```
-
-The `label` argument (`"my_preview"`) caches the underlying GL texture between frames. Passing a tensor with a different resolution automatically recreates the texture. The tensor must be `[H, W, 3]` (RGB) or `[H, W, 4]` (RGBA). CPU tensors and integer dtypes are converted automatically.
-
-For advanced use cases, use `DynamicTexture`:
-
-```python
-class AdvancedPanel(lf.ui.Panel):
-    label = "Advanced"
-    space = lf.ui.PanelSpace.FLOATING
-
     def __init__(self):
-        self.tex = lf.ui.DynamicTexture()
+        self._texture = lf.ui.DynamicTexture()
+        self._image = lf.Tensor.rand([256, 256, 3], device="cuda")
 
     def draw(self, ui):
-        self.tex.update(my_tensor)
-        ui.image_texture(self.tex, (256, 256))
+        self._texture.update(self._image)
+        ui.image(self._texture.id, (256, 256))
+
+    def on_unmount(self, doc):
+        self._texture.destroy()
 ```
 
-See the [DynamicTexture API reference](api-reference.md#dynamictexture) for all properties and methods.
+The input must be `[H,W,3]` or `[H,W,4]`. CPU tensors are transferred to CUDA;
+non-float32 values are converted, and uint8 pixels are normalized to `[0,1]`.
+A new resolution recreates the texture. For changing image data, update the
+texture after the image changes rather than doing expensive work in every draw.
+
+`image_tensor()` and `image_texture()` are not methods of panel `RmlUILayout`.
+They exist on compatibility `UILayout`, where images are currently inert.
+See [images and their limitations](/docs/plugin-reference/#images) and
+[DynamicTexture](/docs/plugin-reference/#dynamictexture).
 
 ---
 
-## UI Hooks
+## UI Hooks and Menus
 
-Hooks let you inject UI into existing panels without replacing them. A hook callback receives a `layout` object and draws into the host panel at a predefined hook point.
+New plugin UI should use panels, retained data models, and `RuntimeState`
+subscriptions. Hook registration is deprecated for external plugins. Existing
+hooks can be discovered using `lf.ui.get_hook_points()`; availability and the
+layout supplied by a host determine whether interactive widgets work. Avoid
+assuming a hook point always provides a live panel layout.
 
-### Hook pattern
-
-```python
-import lichtfeld as lf
-
-
-class MyHookPanel:
-    def draw(self, layout):
-        if not layout.collapsing_header("My Section", default_open=True):
-            return
-        layout.label("Injected into the rendering panel")
-
-
-_instance = None
-
-
-def _draw_hook(layout):
-    global _instance
-    if _instance is None:
-        _instance = MyHookPanel()
-    _instance.draw(layout)
-
-
-def register():
-    lf.ui.add_hook("rendering", "selection_groups", _draw_hook, "append")
-
-
-def unregister():
-    lf.ui.remove_hook("rendering", "selection_groups", _draw_hook)
-```
-
-The `position` argument controls whether the hook draws before (`"prepend"`) or after (`"append"`) the native content at that hook point.
-
-### Available hook points
-
-| Panel | Section | Description |
-|---|---|---|
-| `"rendering"` | `"selection_groups"` | Rendering panel, between settings and tools |
-
-### Decorator form
-
-```python
-@lf.ui.hook("rendering", "selection_groups", "append")
-def my_hook(layout):
-    layout.label("Hello from hook")
-```
+See [hook registration](/docs/plugin-reference/#ui-hooks) for the compatibility
+API and [Menu](/docs/plugin-reference/#menu) for declarative menu entries.
 
 ---
 
@@ -600,52 +603,31 @@ Operators can also return a dict: `{"status": "FINISHED", "result": data}`.
 
 ### Event object
 
-The `Event` object is passed to `invoke()` and `modal()`:
-
-| Attribute        | Type    | Description                              |
-|------------------|---------|------------------------------------------|
-| `type`           | `str`   | `'MOUSEMOVE'`, `'LEFTMOUSE'`, `'KEY_A'`-`'KEY_Z'`, `'ESC'`, `'RET'`, `'SPACE'`, `'WHEELUPMOUSE'`, `'WHEELDOWNMOUSE'`, etc. |
-| `value`          | `str`   | `'PRESS'`, `'RELEASE'`, `'NOTHING'`      |
-| `mouse_x`        | `float` | Mouse X (viewport coords)               |
-| `mouse_y`        | `float` | Mouse Y (viewport coords)               |
-| `mouse_region_x` | `float` | Mouse X relative to region               |
-| `mouse_region_y` | `float` | Mouse Y relative to region               |
-| `delta_x`        | `float` | Mouse delta X                            |
-| `delta_y`        | `float` | Mouse delta Y                            |
-| `scroll_x`       | `float` | Scroll X offset                          |
-| `scroll_y`       | `float` | Scroll Y offset                          |
-| `shift`          | `bool`  | Shift held                               |
-| `ctrl`           | `bool`  | Ctrl held                                |
-| `alt`            | `bool`  | Alt held                                 |
-| `pressure`       | `float` | Tablet pressure (1.0 for mouse)          |
-| `over_gui`       | `bool`  | True if mouse is over a GUI element      |
-| `key_code`       | `int`   | Key code (see `key_codes.hpp`)           |
+`invoke()` and `modal()` receive an event with mouse, key, modifier, scroll,
+and GUI-hit fields. See [Event](/docs/plugin-reference/#event) for the field list.
+Discover native operators with `lf.ops.get_all()` and inspect their metadata
+with `lf.ops.get_descriptor(id)`. Invoke an operator with a positional ID,
+`lf.ops.invoke(id, **properties)`, and check its `finished`/`cancelled` flags.
 
 ### Example: simple execute-only operator
 
 ```python
 import lichtfeld as lf
 from lfs_plugins.types import Operator
-from lfs_plugins.props import FloatProperty
 
-class ResetOpacity(Operator):
-    label = "Reset Opacity"
-    description = "Set opacity of all gaussians to a given value"
-
-    target_opacity: float = FloatProperty(default=1.0, min=0.0, max=1.0)
+class PrintGaussianCount(Operator):
+    label = "Print Gaussian Count"
+    description = "Log the number of gaussians in the current scene"
 
     @classmethod
     def poll(cls, context) -> bool:
-        return lf.has_scene()
+        return context.has_scene
 
     def execute(self, context) -> set:
         scene = lf.get_scene()
-        model = scene.combined_model()
-        n = model.num_points
-        mask = lf.Tensor.ones([n, 1], device="cuda")
-        scaled = mask * self.target_opacity
-        # Apply to opacity (working in logit space requires inverse sigmoid)
-        lf.log.info(f"Reset {n} gaussians to opacity {self.target_opacity}")
+        if scene is None:
+            return {"CANCELLED"}
+        lf.log.info(f"Gaussians: {scene.total_gaussian_count:,}")
         return {"FINISHED"}
 ```
 
@@ -713,7 +695,7 @@ tool = ToolDef(
     id="my_plugin.my_tool",         # Unique identifier
     label="My Tool",                # Display label
     icon="star",                    # Icon name
-    group="utility",                # "select", "transform", "paint", "utility"
+    group="utility",                # "select", "transform", "utility"
     order=200,                      # Sort order within group
     description="Tool tooltip",     # Tooltip
     shortcut="",                    # Keyboard shortcut
@@ -747,17 +729,17 @@ from pathlib import Path
 from lfs_plugins.tool_defs.definition import ToolDef, SubmodeDef, PivotModeDef
 from lfs_plugins.tools import ToolRegistry
 
-paint_tool = ToolDef(
-    id="my_plugin.paint",
-    label="Paint",
-    icon="paint",
-    group="paint",
+measure_tool = ToolDef(
+    id="my_plugin.measure",
+    label="Measure",
+    icon="ruler",
+    group="utility",
     order=100,
-    description="Paint gaussian attributes",
+    description="Measure scene attributes",
     submodes=(
-        SubmodeDef("opacity", "Opacity", "opacity"),
-        SubmodeDef("color", "Color", "color"),
-        SubmodeDef("scale", "Scale", "scale"),
+        SubmodeDef("distance", "Distance", "ruler"),
+        SubmodeDef("angle", "Angle", "angle"),
+        SubmodeDef("bounds", "Bounds", "box"),
     ),
     pivot_modes=(
         PivotModeDef("center", "Selection Center", "circle-dot"),
@@ -768,8 +750,51 @@ paint_tool = ToolDef(
     plugin_path=str(Path(__file__).parent),
 )
 
-ToolRegistry.register_tool(paint_tool)
+ToolRegistry.register_tool(measure_tool)
 ```
+
+### Native TRS gizmos
+
+Use the built-in viewport transform handles directly from Python when a tool needs a reusable translate,
+rotate, or scale handle that is not tied to the active toolbar selection.
+
+```python
+import lichtfeld as lf
+
+box_matrix = lf.compose_transform([0, 0, 0], [0, 0, 0], [1, 1, 1])
+
+gizmo = lf.TransformGizmo("translate", box_matrix, id="my_plugin.box_move")
+gizmo.space = "local"          # or "world"
+gizmo.snap = True
+gizmo.translate_snap = 0.1
+
+def read_box_transform():
+    return box_matrix
+
+def write_box_transform(matrix):
+    global box_matrix
+    box_matrix = list(matrix)
+
+gizmo.attach_to_callbacks(read_box_transform, write_box_transform)
+```
+
+Convenience constructors are available for each operation:
+
+```python
+move = lf.TranslationGizmo(id="move_anchor")
+rotate = lf.RotationGizmo(id="rotate_anchor")
+scale = lf.ScaleGizmo(id="scale_anchor")
+```
+
+For scene nodes, attach directly:
+
+```python
+gizmo = lf.TransformGizmo("rotate", id="my_plugin.node_rotate")
+gizmo.attach_to_node("Model")  # visualizer-world transform by default
+```
+
+Keep the returned gizmo object if you want to change settings later. Attached gizmos stay registered
+until `gizmo.detach()` or `lf.clear_transform_gizmos()` is called.
 
 ---
 
@@ -789,15 +814,18 @@ Properties provide typed, validated attributes for operators and property groups
 | `FloatVectorProperty` | `(0,0,0)` | `size`, `min`, `max`, `subtype`           |
 | `IntVectorProperty` | `(0,0,0)`  | `size`, `min`, `max`                      |
 | `TensorProperty`    | `None`      | `shape`, `dtype`, `device`                |
-| `CollectionProperty`| `[]`        | `type=PropertyGroupSubclass`              |
+| `CollectionProperty`| `None`        | `type=PropertyGroupSubclass`              |
 | `PointerProperty`   | `None`      | `type=PropertyGroupSubclass`              |
 
-All properties accept: `name`, `description`, `subtype`, `update` (callback).
+All properties accept `name`, `description`, `subtype`, and `update`.
+The update callback receives `(owner, None)` after assignment; its second
+argument is a context placeholder, not the new value. Read `owner.<property>`
+in the callback. See [property signatures](/docs/plugin-reference/#properties).
 
 ### PropertyGroup base class
 
 ```python
-from lfs_plugins.props import PropertyGroup, FloatProperty, StringProperty
+from lfs_plugins.props import PropertyGroup, FloatProperty, FloatVectorProperty, StringProperty
 
 class MaterialSettings(PropertyGroup):
     color = FloatVectorProperty(default=(1, 1, 1), size=3, subtype="COLOR")
@@ -882,7 +910,10 @@ splat_id = scene.add_splat(
     sh0=lf.Tensor.zeros([100, 1, 3], device="cuda"),
     shN=lf.Tensor.zeros([100, 0, 3], device="cuda"),
     scaling=lf.Tensor.zeros([100, 3], device="cuda"),
-    rotation=lf.Tensor.zeros([100, 4], device="cuda"),
+    rotation=lf.Tensor.cat([
+        lf.Tensor.ones([100, 1], device="cuda"),
+        lf.Tensor.zeros([100, 3], device="cuda"),
+    ], dim=1),  # Identity quaternions (w, x, y, z)
     opacity=lf.Tensor.zeros([100, 1], device="cuda"),
 )
 
@@ -904,8 +935,6 @@ new_name = scene.duplicate_node("My Group")
 import lichtfeld as lf
 
 lf.select_node("My Splat")
-lf.select_nodes(["Splat A", "Splat B"])
-lf.add_to_selection("Another Splat")
 names = lf.get_selected_node_names()
 lf.deselect_all()
 has_sel = lf.has_selection()
@@ -923,13 +952,14 @@ scene.clear_selection()
 ```python
 import lichtfeld as lf
 
-# Get/set as 16-float column-major matrix
+# Get/set a 16-float column-major transform matrix
 matrix = lf.get_node_transform("My Splat")
 lf.set_node_transform("My Splat", matrix)
 
 # Decompose/compose
 components = lf.decompose_transform(matrix)
-# components = {"translation": [x,y,z], "euler": [rx,ry,rz], "scale": [sx,sy,sz]}
+# components includes translation, rotation_quat, rotation_euler,
+# rotation_euler_deg, and scale
 
 new_matrix = lf.compose_transform(
     translation=[1.0, 2.0, 3.0],
@@ -940,12 +970,15 @@ new_matrix = lf.compose_transform(
 
 ### Splat data access
 
-Splat data can be accessed from the combined model or from individual scene nodes:
+Splat data can be accessed from the combined model or from individual scene
+nodes. `combined_model()` merges visible splats and can return `None`. Treat it
+as render data; edit each node's `splat_data()` to update that node and call
+`scene.notify_changed()` after changing raw tensors.
 
 ```python
 scene = lf.get_scene()
 
-# Combined model (all splat nodes merged)
+# Combined model (visible splats merged; may be None)
 model = scene.combined_model()
 
 # Per-node access
@@ -956,7 +989,7 @@ for node in scene.get_nodes():
 ```
 
 ```python
-# Raw data (views into GPU memory — no copy)
+# Raw data views; use per-node data for edits
 means = model.means_raw           # [N, 3] positions
 sh0 = model.sh0_raw               # [N, 1, 3] base SH coefficients
 shN = model.shN_raw               # [N, K, 3] higher-order SH
@@ -1032,7 +1065,7 @@ class CenterSelection(Operator):
         return lf.has_selection() and lf.can_transform_selection()
 
     def execute(self, context) -> set:
-        center = lf.get_selection_world_center()
+        center = lf.get_selection_visualizer_world_center()
         if center:
             lf.log.info(f"Selection center: {center}")
         return {"FINISHED"}
@@ -1085,53 +1118,36 @@ with Batch():
     state.x.value = 10
     state.y.value = 20
     state.z.value = 30
-# Subscribers notified once here, not three times
+# Each changed signal notifies after all three assignments are complete
 ```
 
-### AppState
+### RuntimeState
 
-Pre-defined signals for application state:
+Use native state names for new plugins:
 
 ```python
-from lfs_plugins.ui.state import AppState
+from lfs_plugins.ui import RuntimeState
 
-# Training
-AppState.is_training              # Signal[bool]
-AppState.trainer_state            # Signal[str] - "idle", "ready", "running", "paused", "stopping"
-AppState.has_trainer              # Signal[bool]
-AppState.iteration                # Signal[int]
-AppState.max_iterations           # Signal[int]
-AppState.loss                     # Signal[float]
-AppState.psnr                     # Signal[float]
-AppState.num_gaussians            # Signal[int]
-
-# Scene
-AppState.has_scene                # Signal[bool]
-AppState.scene_generation         # Signal[int] - increments on scene change
-AppState.scene_path               # Signal[str]
-
-# Selection
-AppState.has_selection            # Signal[bool]
-AppState.selection_count          # Signal[int]
-AppState.selection_generation     # Signal[int]
-
-# Viewport
-AppState.viewport_width           # Signal[int]
-AppState.viewport_height          # Signal[int]
-
-# Application
-AppState.is_headless              # Signal[bool] - whether running without GUI
-
-# Computed
-AppState.training_progress        # ComputedSignal[float] - 0.0 to 1.0
-AppState.can_start_training       # ComputedSignal[bool]
+RuntimeState.training_running.value
+RuntimeState.training_state.value
+RuntimeState.trainer_loaded.value
+RuntimeState.iteration.value
+RuntimeState.total_iterations.value
+RuntimeState.loss.value
+RuntimeState.eval_psnr.value             # float or None
+RuntimeState.scene_generation.value
+RuntimeState.selection_generation.value
 ```
+
+The [runtime-state reference](/docs/plugin-reference/#reactive-retained-panels)
+lists fields, compatibility aliases, and `PanelStateBinding`. For current
+scene/selection availability, use `lf.ui.context()` or native queries.
 
 ### Example: reactive training monitor
 
 ```python
 import lichtfeld as lf
-from lfs_plugins.ui.state import AppState
+from lfs_plugins.ui import RuntimeState
 from lfs_plugins.ui.signals import Signal
 
 class TrainingMonitor(lf.ui.Panel):
@@ -1143,7 +1159,7 @@ class TrainingMonitor(lf.ui.Panel):
         self.best_loss = Signal(float("inf"), name="best_loss")
         self.loss_history = []
 
-        AppState.loss.subscribe_as("my_plugin", self._on_loss_change)
+        RuntimeState.loss.subscribe_as("my_plugin", self._on_loss_change)
 
     def _on_loss_change(self, loss: float):
         if loss > 0:
@@ -1153,20 +1169,21 @@ class TrainingMonitor(lf.ui.Panel):
 
     @classmethod
     def poll(cls, context) -> bool:
-        return AppState.has_trainer.value
+        return context.has_trainer
 
     def draw(self, ui):
         ui.heading("Training Monitor")
 
-        state = AppState.trainer_state.value
+        state = RuntimeState.training_state.value
         ui.label(f"State: {state}")
-        ui.label(f"Iteration: {AppState.iteration.value}")
-        ui.label(f"Loss: {AppState.loss.value:.6f}")
+        ui.label(f"Iteration: {RuntimeState.iteration.value}")
+        ui.label(f"Loss: {RuntimeState.loss.value:.6f}")
         ui.label(f"Best Loss: {self.best_loss.value:.6f}")
-        ui.label(f"PSNR: {AppState.psnr.value:.2f}")
-        ui.label(f"Gaussians: {AppState.num_gaussians.value:,}")
+        psnr = RuntimeState.eval_psnr.value
+        ui.label("PSNR: unavailable" if psnr is None else f"PSNR: {psnr:.2f}")
+        ui.label(f"Gaussians: {RuntimeState.num_gaussians.value:,}")
 
-        progress = AppState.training_progress.value
+        progress = RuntimeState.training_progress.value
         ui.progress_bar(progress, f"{progress * 100:.1f}%")
 
         if self.loss_history:
@@ -1266,27 +1283,42 @@ Register callbacks for training lifecycle events.
 import lichtfeld as lf
 
 @lf.on_training_start
-def on_start():
+def on_start(_hook):
     lf.log.info("Training started")
 
 @lf.on_iteration_start
-def on_iter():
+def on_iter(_hook):
     pass
 
 @lf.on_pre_optimizer_step
-def on_pre_opt():
+def on_pre_opt(_hook):
     pass
 
 @lf.on_post_step
-def on_post():
+def on_post(_hook):
     ctx = lf.context()
     if ctx.iteration % 1000 == 0:
         lf.log.info(f"Iteration {ctx.iteration}, loss: {ctx.loss:.6f}")
 
 @lf.on_training_end
-def on_end():
+def on_end(_hook):
     lf.log.info(f"Training finished: {lf.finish_reason()}")
+
+@lf.on_save_start
+def on_saving(save):
+    lf.log.info(f"Saving at iteration {save['iteration']} ({save['type']})")
+
+@lf.on_save_end
+def on_saved(save):
+    if save["ok"]:
+        lf.log.info(f"Saved {save['path']}")
+    else:
+        lf.log.warn(f"Save failed: {save['error']}")
 ```
+
+For unloadable plugins, keep registrations in a `lf.ControlSession()` and
+call `clear()` in `on_unload()`. Module-level decorators register until app
+shutdown; dropping a Python reference does not remove the callback.
 
 ### Training context
 
@@ -1314,49 +1346,80 @@ lf.pause_training()
 lf.resume_training()
 lf.stop_training()
 lf.reset_training()
-lf.save_checkpoint()
+lf.project_save()
 ```
 
 ### Example: custom training callback
 
 ```python
 import lichtfeld as lf
-from lfs_plugins.ui.state import AppState
 
 class AutoSavePlugin:
-    """Automatically save checkpoints every N iterations."""
+    """Request a project save every N iterations."""
 
     def __init__(self, interval=5000):
         self.interval = interval
         self.last_save = 0
+        self._hooks = lf.ControlSession()
+        self._hooks.on_post_step(self.on_post_step)
 
-    def on_post_step(self):
+    def close(self):
+        self._hooks.clear()
+
+    def on_post_step(self, _hook):
         ctx = lf.context()
         if ctx.iteration - self.last_save >= self.interval:
-            lf.save_checkpoint()
+            lf.project_save()
             self.last_save = ctx.iteration
-            lf.log.info(f"Auto-saved at iteration {ctx.iteration}")
+            lf.log.info(f"Auto-save requested at iteration {ctx.iteration}")
 
 _auto_save = None
 
 def on_load():
     global _auto_save
     _auto_save = AutoSavePlugin(interval=5000)
-    lf.on_post_step(_auto_save.on_post_step)
     lf.log.info("Auto-save plugin loaded")
 
 def on_unload():
     global _auto_save
+    if _auto_save is not None:
+        _auto_save.close()
     _auto_save = None
 ```
 
+`lf.log.info(...)` writes to the main LichtFeld application log. Use `print(...)` if you want temporary debug output in the integrated Python console output panel, or call both if you want messages in both places.
+
 ---
+
+## Plugin Runtime and Dependencies
+
+Discovery requires a `pyproject.toml` with `[tool.lichtfeld]`. The manager in
+`src/python/lfs_plugins/` validates the manifest, installs dependencies, imports
+the entrypoint, calls `on_load()`, and tracks lifecycle state. `lf.plugins`
+provides the native convenience bindings. The CLI handles `create`, `check`,
+and `list`; installs/updates are available through Python and the Marketplace.
+
+States are `UNLOADED`, `INSTALLING`, `LOADING`, `ACTIVE`, `ERROR`, and
+`DISABLED`. Inspect state and the captured traceback with `lf.plugins.get_state`,
+`get_error`, and `get_traceback`; see [management APIs](/docs/plugin-reference/#pluginmanager).
+
+Declare dependencies in `[project].dependencies`. Dependencies are isolated
+in each plugin's `.venv` using bundled Python and `uv`. The CLI scaffold creates
+the environment immediately; the Python scaffold writes source files only and
+loading the plugin performs dependency setup. The installer uses `uv venv` and
+`uv sync` with `--no-managed-python --no-python-downloads` to use the app's Python.
+
+Compatibility ranges target separate versions: `plugin_api` matches the public
+plugin contract, `lichtfeld_version` matches the host application, and
+`required_features` names host features. Read `lf.PLUGIN_API_VERSION`,
+`lf.plugins.API_VERSION`, and `lf.plugins.FEATURES` for the current host.
 
 ## Hot Reload & Debugging
 
 ### File watcher
 
-When `hot_reload = true` in `pyproject.toml`, LichtFeld watches your plugin directory for changes. On any `.py` file save, the plugin is automatically unloaded and reloaded.
+When `hot_reload = true` in `pyproject.toml`, LichtFeld watches your plugin directory for changes. Changes detected by the running watcher unload and reload the plugin. Use
+`lf.plugins.start_watcher()`/`stop_watcher()` to control watching explicitly.
 
 ### Logging
 
@@ -1368,6 +1431,8 @@ lf.log.warn("Warning message")
 lf.log.error("Error message")
 lf.log.debug("Debug message")    # Only visible with --log-level debug
 ```
+
+`lf.log.*()` messages go to the main application log. `print(...)` and Python tracebacks go to the integrated Python console output.
 
 ### Plugin state inspection
 
@@ -1394,43 +1459,28 @@ lf.plugins.get_traceback("my_plugin")
 
 ## IDE Setup
 
-### Auto-generated pyrightconfig.json
+### Completion and type checking
 
-LichtFeld generates a `pyrightconfig.json` in the project root that includes the correct Python paths for type checking.
+`LichtFeld-Studio plugin create` writes `pyrightconfig.json` and VS Code settings
+inside the **plugin directory**, pointing at its venv and the host typings.
+For a Python-created plugin, configure these paths yourself:
 
-### VS Code
-
-Add to `.vscode/settings.json`:
-
-```json
-{
-    "python.analysis.extraPaths": [
-        "/path/to/gaussian-splatting-cuda/src/python",
-        "/path/to/gaussian-splatting-cuda/build/src/python/typings"
-    ]
-}
+```python
+import lichtfeld as lf
+print(lf.packages.embedded_python_path())
+print(lf.packages.typings_dir())
 ```
 
-### Type stubs
+The committed [SDK stubs](https://github.com/MrNeRF/LichtFeld-Studio/tree/v0.5.5/src/python/stubs/lichtfeld/) cover the native
+module and submodules. Generated stubs are under
+`<build-dir>/src/python/typings/`; use your actual build directory rather than
+a hard-coded `build/` path. Pure Python `lfs_plugins` helpers live in
+[src/python/lfs_plugins](https://github.com/MrNeRF/LichtFeld-Studio/tree/v0.5.5/src/python/lfs_plugins/).
 
-Type stubs are generated at `build/src/python/typings/` and provide autocomplete for:
-- `lichtfeld` - Main API (scene, training, rendering, etc.)
-- `lichtfeld.ui` - UI functions
-- `lichtfeld.scene` - Scene types
-- `lichtfeld.selection` - Selection types
-- `lichtfeld.plugins` - Plugin management
-
-The committed SDK stubs live in `src/python/stubs/` and are checked against the generated output during the build. If you intentionally change the Python API surface, refresh the committed stubs with:
-
-```bash
-cmake --build build --target refresh_python_stubs
-```
-
-You can also run the check explicitly with:
-
-```bash
-cmake --build build --target check_python_stubs
-```
+For binding maintainers, the full app build checks committed stubs against the
+generated output. The `refresh_python_stubs` maintenance target updates the
+committed SDK after intentional binding changes; it is not needed to author a
+plugin or change these docs.
 
 ### debugpy attach
 

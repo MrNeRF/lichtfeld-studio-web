@@ -8,7 +8,13 @@
 import lichtFeldLogo from "../assets/lichtfeld-logo.svg";
 import lichtFeldLogoWhite from "../assets/lichtfeld-logo-white.svg";
 import { withBase } from "@/utils/navigation";
-import { GITHUB_REPO_URL, DISCORD_URL, LICHTFELD_PORTAL_URL, YOUTUBE_CHANNEL_URL } from "@/constants/project";
+import {
+  GITHUB_REPO_URL,
+  DISCORD_URL,
+  LICHTFELD_PORTAL_URL,
+  LICHTFELD_SIGNUP_URL,
+  YOUTUBE_CHANNEL_URL,
+} from "@/constants/project";
 
 const base = import.meta.env.BASE_URL;
 const launchYear = 2025;
@@ -21,7 +27,8 @@ const columns = [
   {
     heading: "Product",
     links: [
-      { label: "Get the app", href: LICHTFELD_PORTAL_URL, external: true },
+      { label: "Get the app", href: LICHTFELD_SIGNUP_URL, external: true },
+      { label: "Member sign-in", href: LICHTFELD_PORTAL_URL, external: true },
       { label: "Splat editor", href: withBase(base, "/gaussian-splat-editor") },
       { label: "Gallery", href: withBase(base, "/showcase") },
     ],
@@ -116,7 +123,7 @@ const columns = [
   .site-footer__logo {
     height: 22px;
     opacity: 0.85;
-    transition: opacity var(--transition-fast) ease-out;
+    transition: opacity var(--transition-fast);
   }
 
   .site-footer__brand a:hover .site-footer__logo {
@@ -174,7 +181,7 @@ const columns = [
     font-size: 0.95rem;
     font-weight: 600;
     text-decoration: none;
-    transition: color var(--transition-fast) ease;
+    transition: color var(--transition-fast);
   }
 
   .site-footer__col a:hover {
@@ -203,6 +210,20 @@ const columns = [
     .site-footer__top {
       grid-template-columns: 1fr;
       gap: 2rem;
+    }
+
+    .site-footer__heading {
+      margin-bottom: 0.3rem;
+    }
+
+    .site-footer__col ul {
+      gap: 0;
+    }
+
+    .site-footer__col a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
     }
   }
 

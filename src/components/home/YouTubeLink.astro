@@ -1,0 +1,67 @@
+---
+/**
+ * YouTubeLink.astro
+ *
+ * Quiet text link to a YouTube page, marked with the YouTube glyph. Secondary
+ * to the section's main action.
+ */
+import { ANALYTICS_EVENTS } from "@/utils/analytics";
+
+interface Props {
+  href: string;
+  label: string;
+  analyticsPlacement: string;
+  analyticsTarget: string;
+}
+
+const { href, label, analyticsPlacement, analyticsTarget } = Astro.props;
+---
+
+<a
+  class="youtube-link"
+  href={href}
+  target="_blank"
+  rel="noopener noreferrer"
+  data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+  data-analytics-prop-placement={analyticsPlacement}
+  data-analytics-prop-target={analyticsTarget}
+>
+  <svg class="youtube-link__mark" viewBox="0 0 24 17" focusable="false" aria-hidden="true">
+    <path
+      d="M23.5 2.7A3 3 0 0 0 21.4.6C19.5.1 12 .1 12 .1S4.5.1 2.6.6A3 3 0 0 0 .5 2.7C.2 4.6 0 6.5 0 8.5s.2 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.3-1.9.5-3.8.5-5.8s-.2-3.9-.5-5.8ZM9.6 12.3V4.7l6.3 3.8-6.3 3.8Z"
+    >
+    </path>
+  </svg>
+  {label}
+</a>
+
+<style>
+  .youtube-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color var(--transition-fast);
+  }
+
+  .youtube-link:hover,
+  .youtube-link:focus-visible {
+    color: var(--color-heading);
+  }
+
+  .youtube-link:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-shadow);
+    border-radius: 4px;
+  }
+
+  .youtube-link__mark {
+    width: 1.05rem;
+    height: auto;
+    fill: currentColor;
+  }
+</style>

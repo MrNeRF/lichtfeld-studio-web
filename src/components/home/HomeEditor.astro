@@ -1,0 +1,610 @@
+---
+/**
+ * HomeEditor.astro
+ *
+ * Homepage splat editor section: a dark stage where visitors pick one of the
+ * selection tools and see what it does to a real scene. The screenshots have a
+ * black background, so on this surface they need no frame.
+ */
+import Screenshot from "@/components/Screenshot.astro";
+import SectionKicker from "@/components/home/SectionKicker.astro";
+import YouTubeLink from "@/components/home/YouTubeLink.astro";
+import { SELECTION_TOOLS } from "@/constants/editor-tools";
+import { EDITING_PLAYLIST_URL } from "@/constants/project";
+import { ANALYTICS_EVENTS } from "@/utils/analytics";
+
+interface Props {
+  /** Base-aware URL of the editor page. */
+  editorHref: string;
+}
+
+const { editorHref } = Astro.props;
+
+/** The brush opens on the finished selection, which the Delete button then removes. */
+const tools = SELECTION_TOOLS.map((tool) => ({
+  ...tool,
+  id: tool.title.toLowerCase(),
+  ...(tool.title === "Brush" && {
+    name: "step-select",
+    alt: "A boulder in a Gaussian Splat painted red with the brush selection",
+    text: "Paint over the splats you want gone. They turn red.",
+  }),
+}));
+
+const STAGE_SIZES = "(max-width: 991.98px) 100vw, (max-width: 1440px) 72vw, 1050px";
+
+const features = [
+  {
+    title: "Find floaters",
+    text: "Pick Gaussians by opacity and scale in the histogram, or limit any tool to a depth range.",
+    image: { name: "data-histogram", width: 1600, height: 1000, widths: [800, 1600] as [number, number] },
+    alt: "The opacity histogram below a splat, with the faintest Gaussians selected",
+    anchor: "floaters",
+  },
+  {
+    title: "Crop to the subject",
+    text: "Fit a box or sphere around it, or draw a polygon. Everything outside goes.",
+    image: { name: "scene-crop-box", width: 1600, height: 1000, widths: [800, 1600] as [number, number] },
+    alt: "A yellow crop box around a boulder, with the area outside shown in gray",
+    anchor: "compose",
+  },
+  {
+    title: "Line up two scans",
+    text: "Match a few points in both, preview the fit, then compare any two in split view.",
+    image: { name: "align-compare", width: 1440, height: 900, widths: [800, 1440] as [number, number] },
+    alt: "Split view of two aligned scans of the same square: summer on the left, winter on the right",
+    anchor: "align",
+  },
+];
+---
+
+<section id="editor" class="home-editor" data-surface="dark" aria-labelledby="editor-heading">
+  <div class="container content-frame px-4">
+    <header class="section-intro home-editor__head">
+      <div>
+        <SectionKicker label="Splat editor" anchor="editor" anchorLabel="Link to splat editor section" />
+        <h2 id="editor-heading" class="section-title section-title--display">Clean up any Gaussian Splat</h2>
+      </div>
+      <div>
+        <p class="section-intro__lead">
+          Open a PLY, SOG or SPZ from any app, select what you don't want and press Delete. Try the eight selection
+          tools here.
+        </p>
+        <div class="section-intro__actions">
+          <a
+            class="section-link"
+            href={editorHref}
+            data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+            data-analytics-prop-placement="home_editor"
+            data-analytics-prop-target="splat_editor"
+          >
+            Open the editor guide
+          </a>
+          <YouTubeLink
+            href={EDITING_PLAYLIST_URL}
+            label="Editing series, 7 videos"
+            analyticsPlacement="home_editor"
+            analyticsTarget="youtube_editing_playlist"
+          />
+        </div>
+      </div>
+    </header>
+
+    <div class="home-editor__stage">
+      <div class="home-editor__tools" role="tablist" aria-label="Selection tools">
+        {
+          tools.map((tool, index) => (
+            <button
+              type="button"
+              role="tab"
+              id={`editor-tool-${tool.id}`}
+              class="home-editor__tool"
+              aria-controls={`editor-shot-${tool.id}`}
+              aria-selected={index === 0 ? "true" : "false"}
+              tabindex={index === 0 ? 0 : -1}
+            >
+              {tool.title}
+            </button>
+          ))
+        }
+      </div>
+
+      <div class="home-editor__screen">
+        {
+          tools.map((tool, index) => (
+            <div
+              role="tabpanel"
+              id={`editor-shot-${tool.id}`}
+              class:list={["home-editor__panel", { "is-active": index === 0 }]}
+              aria-labelledby={`editor-tool-${tool.id}`}
+              hidden={index !== 0}
+            >
+              <Screenshot
+                class="home-editor__shot"
+                src={`static/editor/${tool.name}`}
+                widths={tool.widths}
+                width={tool.width}
+                height={tool.height}
+                alt={tool.alt}
+                sizes={STAGE_SIZES}
+              />
+              {index === 0 && (
+                <Screenshot
+                  class="home-editor__shot home-editor__shot--deleted"
+                  src="static/editor/step-delete"
+                  widths={[800, 1440]}
+                  width={1440}
+                  height={900}
+                  alt=""
+                  sizes={STAGE_SIZES}
+                />
+              )}
+              <div class="home-editor__note">
+                <p class="home-editor__caption">{tool.text}</p>
+                {index === 0 && (
+                  <button type="button" class="home-editor__delete" aria-pressed="false">
+                    <span class="home-editor__delete-do">
+                      Press <kbd>Delete</kbd>
+                    </span>
+                    <span class="home-editor__delete-undo">
+                      Undo <kbd>Ctrl Z</kbd>
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+
+    <ul class="home-editor__features">
+      {
+        features.map((feature) => (
+          <li>
+            <a
+              class="home-editor__feature"
+              href={`${editorHref}#${feature.anchor}`}
+              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+              data-analytics-prop-placement="home_editor"
+              data-analytics-prop-target={`splat_editor_${feature.anchor}`}
+            >
+              <Screenshot
+                class="home-editor__thumb"
+                src={`static/editor/${feature.image.name}`}
+                widths={feature.image.widths}
+                width={feature.image.width}
+                height={feature.image.height}
+                alt={feature.alt}
+                sizes="(max-width: 767.98px) calc(100vw - 3rem), 22rem"
+              />
+              <h3 class="home-editor__feature-title">{feature.title}</h3>
+              <p class="home-editor__feature-text">{feature.text}</p>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<script>
+  /** Matches the panel's opacity transition. */
+  const FADE_MS = 220;
+
+  /** Wires the tool list to the stage: click or arrow keys switch the screenshot. */
+  function initEditorStage(section: HTMLElement): void {
+    const tabs = [...section.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panels = tabs.map((tab) => document.getElementById(tab.getAttribute("aria-controls") ?? ""));
+    const deleteButton = section.querySelector<HTMLButtonElement>(".home-editor__delete");
+    let current = 0;
+
+    /** Fetches every screenshot once a visitor shows interest, so switching is instant. */
+    const preload = () => {
+      section.querySelectorAll<HTMLImageElement>(".home-editor__shot").forEach((image) => {
+        image.loading = "eager";
+      });
+    };
+
+    const select = async (index: number) => {
+      if (index === current) {
+        return;
+      }
+
+      current = index;
+      tabs.forEach((tab, i) => {
+        tab.setAttribute("aria-selected", String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+      });
+
+      const next = panels[index];
+      const image = next?.querySelector<HTMLImageElement>(".home-editor__shot");
+
+      if (!next || !image) {
+        return;
+      }
+
+      // Keep the old screenshot up until the new one can be painted.
+      next.hidden = false;
+      image.loading = "eager";
+      await image.decode().catch(() => undefined);
+
+      if (index !== current) {
+        next.hidden = true;
+
+        return;
+      }
+
+      panels.forEach((panel) => panel?.classList.toggle("is-active", panel === next));
+      window.setTimeout(() => {
+        panels.forEach((panel, i) => {
+          if (panel && i !== current) {
+            panel.hidden = true;
+          }
+        });
+      }, FADE_MS);
+    };
+
+    const tabList = section.querySelector<HTMLElement>('[role="tablist"]');
+    ["pointerenter", "pointerdown", "focusin"].forEach((name) => {
+      tabList?.addEventListener(name, preload, { once: true });
+    });
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => void select(index));
+      tab.addEventListener("keydown", (event) => {
+        const target = {
+          ArrowDown: index + 1,
+          ArrowRight: index + 1,
+          ArrowUp: index - 1,
+          ArrowLeft: index - 1,
+          Home: 0,
+          End: tabs.length - 1,
+        }[event.key];
+
+        if (target === undefined) {
+          return;
+        }
+
+        event.preventDefault();
+        const wrapped = (target + tabs.length) % tabs.length;
+        tabs[wrapped].focus();
+        void select(wrapped);
+      });
+    });
+
+    deleteButton?.addEventListener("click", () => {
+      const isDeleted = deleteButton.getAttribute("aria-pressed") !== "true";
+      deleteButton.setAttribute("aria-pressed", String(isDeleted));
+      deleteButton.closest(".home-editor__panel")?.classList.toggle("is-deleted", isDeleted);
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>(".home-editor").forEach(initEditorStage);
+</script>
+
+<style>
+  .home-editor {
+    position: relative;
+    overflow: hidden;
+    margin-top: clamp(1rem, 2.5vw, 2rem);
+    scroll-margin-top: var(--nav-height);
+    background: #020202; /* The screenshots' own background, so their edges disappear */
+    color: var(--color-body);
+  }
+
+  .home-editor .container {
+    padding-block: clamp(3rem, 6vw, 5rem);
+  }
+
+  .home-editor__head .section-title {
+    max-width: 11ch;
+  }
+
+  .home-editor__stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    align-items: center;
+    margin-top: 1rem;
+  }
+
+  .home-editor__tools {
+    position: relative;
+    z-index: 1;
+    display: grid;
+  }
+
+  /* Tool names work like a menu: a hairline rail with the active one lit */
+  .home-editor__tool {
+    min-height: 3rem;
+    padding: 0 1rem;
+    border: 0;
+    border-left: 1px solid var(--color-border-subtle);
+    background: none;
+    color: var(--color-muted);
+    font-family: var(--font-display);
+    font-size: 1.12rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-align: left;
+    transition:
+      color var(--transition-fast),
+      border-color var(--transition-fast);
+  }
+
+  .home-editor__tool:hover {
+    color: var(--color-heading);
+  }
+
+  .home-editor__tool[aria-selected="true"] {
+    border-left-color: var(--color-primary-link);
+    color: var(--color-heading);
+    font-weight: 700;
+  }
+
+  .home-editor__tool:focus-visible {
+    outline: 2px solid var(--color-primary-link);
+    outline-offset: -2px;
+  }
+
+  /* The stage runs past the content column to the edge of the window */
+  .home-editor__screen {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    max-height: 43rem;
+    margin-right: calc((min(100vw, var(--content-frame-max)) - 100vw) / 2 - 1.5rem);
+  }
+
+  .home-editor__panel {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+
+  .home-editor__panel.is-active {
+    opacity: 1;
+  }
+
+  /* Feathered at the sides and bottom, where the scene would otherwise be cut off */
+  .home-editor__panel :global(.home-editor__shot) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    -webkit-mask-image:
+      linear-gradient(90deg, transparent, #000 16%, #000 90%, transparent), linear-gradient(0deg, transparent, #000 18%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(90deg, transparent, #000 16%, #000 90%, transparent), linear-gradient(0deg, transparent, #000 18%);
+    mask-composite: intersect;
+  }
+
+  .home-editor__panel :global(.home-editor__shot--deleted) {
+    background: #020202;
+    opacity: 0;
+    transition: opacity 260ms ease;
+  }
+
+  .home-editor__panel.is-deleted :global(.home-editor__shot--deleted) {
+    opacity: 1;
+  }
+
+  .home-editor__note {
+    position: absolute;
+    left: 2.2rem;
+    bottom: 1.2rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem 1.4rem;
+  }
+
+  .home-editor__caption {
+    margin: 0;
+    color: var(--color-body-strong);
+    line-height: 1.5;
+  }
+
+  .home-editor__delete {
+    min-height: 2.75rem;
+    padding: 0 0.5rem 0 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: var(--radius-pill);
+    background: #020202;
+    color: var(--color-heading);
+    font-size: 0.95rem;
+    font-weight: 700;
+    transition: border-color var(--transition-fast);
+  }
+
+  .home-editor__delete:hover {
+    border-color: var(--color-primary-link);
+  }
+
+  .home-editor__delete:focus-visible {
+    outline: 2px solid var(--color-primary-link);
+    outline-offset: 2px;
+  }
+
+  .home-editor__delete kbd {
+    margin-left: 0.35rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.14);
+    color: inherit;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+  }
+
+  .home-editor__delete-undo,
+  .home-editor__delete[aria-pressed="true"] .home-editor__delete-do {
+    display: none;
+  }
+
+  .home-editor__delete[aria-pressed="true"] .home-editor__delete-undo {
+    display: inline;
+  }
+
+  .home-editor__features {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem 1.8rem;
+    margin: 2.6rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .home-editor__feature {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .home-editor__feature :global(.home-editor__thumb) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--rounded-xl);
+    border: 1px solid var(--color-border-subtle);
+    transition: border-color var(--transition-fast);
+  }
+
+  .home-editor__feature:hover :global(.home-editor__thumb) {
+    border-color: var(--color-border-hover);
+  }
+
+  .home-editor__feature-title {
+    margin: 1rem 0 0;
+    color: var(--color-heading);
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+
+  .home-editor__feature-title::after {
+    content: "→";
+    display: inline-block;
+    margin-left: 0.4rem;
+    color: var(--color-primary-link);
+    transition: transform var(--transition-fast);
+  }
+
+  .home-editor__feature:hover .home-editor__feature-title::after {
+    transform: translateX(3px);
+  }
+
+  .home-editor__feature-text {
+    margin: 0.4rem 0 0;
+    line-height: 1.6;
+  }
+
+  .home-editor__feature:focus-visible {
+    outline: 2px solid var(--color-primary-link);
+    outline-offset: 6px;
+    border-radius: var(--rounded-xl);
+  }
+
+  /* Below desktop the stage spans the window and the tools become a grid under it */
+  @media (max-width: 991.98px) {
+    .home-editor__head .section-title {
+      max-width: none;
+    }
+
+    .home-editor__stage {
+      grid-template-columns: minmax(0, 1fr);
+      margin-top: 1.6rem;
+    }
+
+    .home-editor__screen {
+      order: -1;
+      display: grid;
+      aspect-ratio: auto;
+      max-height: none;
+      margin-inline: -1.5rem;
+    }
+
+    .home-editor__panel {
+      position: relative;
+      grid-area: 1 / 1;
+    }
+
+    .home-editor__panel :global(.home-editor__shot) {
+      position: relative;
+      display: block;
+      height: auto;
+      aspect-ratio: 16 / 10;
+      -webkit-mask-image: linear-gradient(0deg, transparent, #000 14%);
+      mask-image: linear-gradient(0deg, transparent, #000 14%);
+    }
+
+    .home-editor__panel :global(.home-editor__shot--deleted) {
+      position: absolute;
+      inset: 0 0 auto;
+    }
+
+    .home-editor__note {
+      position: static;
+      justify-content: space-between;
+      min-height: 6.6rem;
+      align-content: center;
+      padding-inline: 1.5rem;
+    }
+
+    .home-editor__tools {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin-top: 0.4rem;
+      border-top: 1px solid var(--color-border-subtle);
+    }
+
+    .home-editor__tool {
+      padding: 0;
+      border-left: 0;
+      border-bottom: 1px solid var(--color-border-subtle);
+      font-size: 1rem;
+      text-align: center;
+    }
+
+    .home-editor__tool[aria-selected="true"] {
+      border-bottom-color: var(--color-primary-link);
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .home-editor__features {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.4rem;
+    }
+
+    .home-editor__feature {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      grid-template-rows: auto 1fr;
+      column-gap: 1.1rem;
+    }
+
+    .home-editor__feature :global(.home-editor__thumb) {
+      grid-row: 1 / 3;
+      aspect-ratio: 1;
+      object-fit: cover;
+    }
+
+    .home-editor__feature-title {
+      margin-top: 0;
+    }
+  }
+
+  @media (max-width: 575.98px) {
+    .home-editor__tool {
+      font-size: 0.9rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .home-editor__panel,
+    .home-editor__panel :global(.home-editor__shot--deleted) {
+      transition: none;
+    }
+  }
+</style>

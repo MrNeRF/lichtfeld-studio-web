@@ -6,7 +6,7 @@
 import Layout from "@/layouts/Layout.astro";
 import ContributorsWall from "@/components/contribute/ContributorsWall.astro";
 import SupportProjectBox from "@/components/contribute/SupportProjectBox.astro";
-import { GITHUB_REPO_URL } from "@/constants/project";
+import { CONTACT_EMAIL, GITHUB_REPO_URL, LICHTFELD_SIGNUP_URL } from "@/constants/project";
 import { ANALYTICS_EVENTS } from "@/utils/analytics";
 
 const base = import.meta.env.BASE_URL;
@@ -91,6 +91,9 @@ const sponsoringTiers = [
     tone: "bronze",
   },
 ];
+
+/** Opens a prefilled mail; the address is the portal's public contact. */
+const sponsorMailto = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Sponsoring LichtFeld Studio")}`;
 
 // SEO metadata for the contribute page
 const seoTitle = "Contribute";
@@ -191,6 +194,35 @@ const seoDescription =
               </article>
             ))
           }
+        </div>
+
+        <div class="sponsoring-contact">
+          <p class="sponsoring-contact__copy">
+            Questions about a tier, an invoice or logo placement? Send us an email. The Sponsor tier on the portal
+            starts at $500 per year.
+          </p>
+          <div class="sponsoring-contact__actions">
+            <a
+              class="action-btn action-btn--primary"
+              href={sponsorMailto}
+              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+              data-analytics-prop-placement="contribute_sponsoring"
+              data-analytics-prop-target="sponsor_email"
+            >
+              Email us about sponsoring
+            </a>
+            <a
+              class="action-btn action-btn--secondary"
+              href={LICHTFELD_SIGNUP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+              data-analytics-prop-placement="contribute_sponsoring"
+              data-analytics-prop-target="lichtfeld_signup"
+            >
+              Sponsor on the portal
+            </a>
+          </div>
         </div>
       </section>
     </div>
@@ -398,6 +430,31 @@ const seoDescription =
     gap: 1rem;
   }
 
+  .sponsoring-contact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.2rem 2.5rem;
+    margin-top: 1.8rem;
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .sponsoring-contact__copy {
+    flex: 1 1 20rem;
+    max-width: 36rem;
+    margin: 0;
+    color: var(--color-body);
+    line-height: 1.65;
+  }
+
+  .sponsoring-contact__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+  }
+
   .sponsoring-tier-card {
     --tier-rgb: 148, 163, 184;
     --tier-chip-bg: rgba(var(--tier-rgb), 0.1);
@@ -503,16 +560,23 @@ const seoDescription =
 
   .sponsoring-tier-card--gold {
     --tier-rgb: 245, 158, 11;
+    --tier-chip-color: #92400e;
   }
 
   .sponsoring-tier-card--silver {
     --tier-rgb: 148, 163, 184;
     --tier-chip-bg: rgba(148, 163, 184, 0.16);
-    --tier-chip-color: #64748b;
+    --tier-chip-color: #56657a;
   }
 
   .sponsoring-tier-card--bronze {
     --tier-rgb: 192, 132, 87;
+    --tier-chip-color: #7c4a21;
+  }
+
+  :root[data-theme="dark"] .sponsoring-tier-card--gold,
+  :root[data-theme="dark"] .sponsoring-tier-card--bronze {
+    --tier-chip-color: rgb(var(--tier-rgb));
   }
 
   /* The platinum/silver slate palette is tuned for light surfaces; lift it on

@@ -57,6 +57,16 @@ The page-specific class may only add `max-width` (in `ch`) and margins.
 `.section-head` (title row + trailing action) with `.kicker`, `.section-title`,
 `.section-copy`, and `.section-link` for the arrow CTA. Don't re-roll these.
 
+Homepage sections with a full-width visual open with `.section-intro`: a `.section-title
+section-title--display` headline on the left, `.section-intro__lead` and `.section-intro__actions`
+on the right, stacked below desktop.
+
+### Dark sections
+
+`data-surface="dark"` on a section applies the dark theme's tokens inside it, so shared patterns stay
+readable while the page is light. Set the section's own `background` and `color`. Used by the
+homepage editor stage, whose screenshots have a black background.
+
 ### Surfaces
 
 - `.shell` (+ `--spacious` / `--compact`) — the frosted glass panel every section sits in.

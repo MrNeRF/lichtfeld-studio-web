@@ -180,7 +180,7 @@ const softwareAppSchema = {
   },
   // Use release URL if available, otherwise fallback to repo URL
   downloadUrl: latestRelease?.htmlUrl ?? SOFTWARE_APP.downloadUrl,
-  screenshot: new URL(`${base}static/lfstudio-screen.jpg`, Astro.site).toString(),
+  screenshot: new URL(`${base}static/editor/hero-2400.webp`, Astro.site).toString(),
   featureList: SOFTWARE_APP.featureList,
   memoryRequirements: SOFTWARE_APP.memoryRequirements,
   processorRequirements: SOFTWARE_APP.processorRequirements,

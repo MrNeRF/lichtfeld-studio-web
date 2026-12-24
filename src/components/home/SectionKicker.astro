@@ -1,0 +1,73 @@
+---
+/**
+ * SectionKicker.astro
+ *
+ * Section label with a quiet copy-link beside it. The link stays hidden until
+ * the surrounding section is hovered or the link is focused.
+ */
+interface Props {
+  label: string;
+  /** Id of the section the link points to, without the "#". */
+  anchor: string;
+  anchorLabel: string;
+}
+
+const { label, anchor, anchorLabel } = Astro.props;
+const base = import.meta.env.BASE_URL;
+---
+
+<div class="kicker-row">
+  <p class="kicker">{label}</p>
+  <a class="section-anchor" href={`#${anchor}`} aria-label={anchorLabel}>
+    <svg class="bi" width="1em" height="1em" aria-hidden="true">
+      <use href={`${base}static/bootstrap-icons.svg#link-45deg`}></use>
+    </svg>
+  </a>
+</div>
+
+<style>
+  .kicker-row {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .kicker-row .kicker {
+    margin: 0;
+  }
+
+  .section-anchor {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-block: -0.6rem;
+    border-radius: var(--radius-pill);
+    color: var(--color-muted);
+    font-size: 0.85rem;
+    text-decoration: none;
+    opacity: 0;
+    transition:
+      opacity var(--transition-fast),
+      color var(--transition-fast),
+      background-color var(--transition-fast);
+  }
+
+  :global(section:hover) .section-anchor,
+  .section-anchor:focus-visible {
+    opacity: 1;
+  }
+
+  .section-anchor:hover {
+    color: var(--color-primary-link);
+    background: rgba(var(--color-primary-rgb), 0.06);
+  }
+
+  @media (hover: none) {
+    .section-anchor {
+      display: none;
+    }
+  }
+</style>

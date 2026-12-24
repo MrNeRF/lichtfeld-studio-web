@@ -18,7 +18,7 @@ const latestBountyPath = `${base}bounty/`;
    */
   function setupMobileMenuToggle() {
     // Select the toggle button and the navigation container by their specific classes.
-    const toggleButton = document.querySelector(".site-header__toggle");
+    const toggleButton = document.querySelector<HTMLButtonElement>(".site-header__toggle");
     const navContainer = document.querySelector(".site-header__nav-container");
 
     // Defensive check to ensure both elements exist before adding listeners.
@@ -26,12 +26,30 @@ const latestBountyPath = `${base}bounty/`;
       return;
     }
 
-    toggleButton.addEventListener("click", () => {
-      // Toggle the 'is-open' class to show/hide the menu via CSS.
-      const isOpen = navContainer.classList.toggle("is-open");
+    /** Shows or hides the menu and keeps the ARIA state in step. */
+    const setOpen = (isOpen: boolean) => {
+      navContainer.classList.toggle("is-open", isOpen);
+      toggleButton.setAttribute("aria-expanded", String(isOpen));
+    };
 
-      // Update the ARIA attribute for screen readers.
-      toggleButton.setAttribute("aria-expanded", isOpen.toString());
+    const isOpen = () => navContainer.classList.contains("is-open");
+
+    toggleButton.addEventListener("click", () => setOpen(!isOpen()));
+
+    // Dismiss the open menu with a tap outside of it or the Escape key.
+    document.addEventListener("click", (event) => {
+      const target = event.target as Node;
+
+      if (isOpen() && !navContainer.contains(target) && !toggleButton.contains(target)) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && isOpen()) {
+        setOpen(false);
+        toggleButton.focus();
+      }
     });
   }
 
@@ -92,7 +110,7 @@ const latestBountyPath = `${base}bounty/`;
     align-items: center;
     max-width: var(--content-frame-max);
     margin: 0 auto;
-    padding: 0 max(var(--container-padding), 1rem);
+    padding: 0 1.5rem; /* Same gutter as the page content, so the logo lines up with it */
   }
 
   .site-header__brand img {
@@ -163,10 +181,6 @@ const latestBountyPath = `${base}bounty/`;
    * nav links no longer fits next to the logo.
    */
   @media (max-width: 1199.98px) {
-    .site-header__container {
-      padding-inline: 0.9rem;
-    }
-
     .site-header__brand img {
       height: 20px;
     }
@@ -204,10 +218,6 @@ const latestBountyPath = `${base}bounty/`;
   }
 
   @media (max-width: 575.98px) {
-    .site-header__container {
-      padding-inline: 0.75rem;
-    }
-
     .site-header__brand img {
       height: 18px;
     }

@@ -341,6 +341,12 @@ export class SuperSplatViewer implements IDisposable {
 
   private _isSceneAnimationPlaying = false;
 
+  /** Window resize listener, kept so dispose() can remove it. */
+  private _resizeHandler?: () => void;
+
+  /** Whether the first sort result has arrived, which is when splats become visible. */
+  private _hasSortedSplats = false;
+
   // ============================================================================
   // Constructor
   // ============================================================================
@@ -473,6 +479,30 @@ export class SuperSplatViewer implements IDisposable {
     if (options?.requestFrame) {
       (this._app as typeof this._app & { renderNextFrame?: boolean }).renderNextFrame = true;
     }
+  }
+
+  /**
+   * Redraw whenever the sort worker delivers a new splat order.
+   *
+   * Sorting is asynchronous and nothing is drawn before its first result, so
+   * render-on-demand mode would otherwise freeze on an empty canvas.
+   */
+  private _watchSplatSorting(): void {
+    const sorter = this._splatEntity.gsplat?.instance?.sorter;
+
+    if (!sorter) {
+      this._hasSortedSplats = true;
+
+      return;
+    }
+
+    sorter.on('updated', () => {
+      this._hasSortedSplats = true;
+
+      if (!this.isSuspended) {
+        (this._app as typeof this._app & { renderNextFrame?: boolean }).renderNextFrame = true;
+      }
+    });
   }
 
   /**
@@ -735,6 +765,11 @@ export class SuperSplatViewer implements IDisposable {
     this._cameraController?.dispose();
     this._suspensionManager?.dispose();
 
+    if (this._resizeHandler) {
+      window.removeEventListener('resize', this._resizeHandler);
+      this._resizeHandler = undefined;
+    }
+
     // Destroy PlayCanvas app
     this._restoreSkyboxShader();
     this._app?.destroy();
@@ -771,10 +806,13 @@ export class SuperSplatViewer implements IDisposable {
     this._app.setCanvasResolution(RESOLUTION_AUTO);
     this._app.start();
 
-    // Handle resize
-    window.addEventListener('resize', () => {
+    // Handle resize. Resizing clears the canvas, so render-on-demand mode needs a
+    // redraw or the scene would stay blank, e.g. after rotating a phone.
+    this._resizeHandler = () => {
       this._app.resizeCanvas(...resolution());
-    });
+      this._syncRenderLoopState({ requestFrame: true });
+    };
+    window.addEventListener('resize', this._resizeHandler);
 
     // Attach interaction handlers
     this._attachInteractionHandlers();
@@ -978,12 +1016,20 @@ export class SuperSplatViewer implements IDisposable {
     this.events.emit('loading:complete', undefined);
     this._canvas.dispatchEvent(new CustomEvent(SPLAT_EVT_LOADED, { bubbles: true }));
 
-    // Emit first frame after first render
-    this._app.once('postrender', () => {
+    // Emit first frame once the splats are on screen. The very first renders are
+    // still empty: a worker has to sort the splats before any can be drawn.
+    const announceFirstFrame = () => {
+      if (!this._hasSortedSplats) {
+        return;
+      }
+
+      this._app.off('postrender', announceFirstFrame);
       this.events.emit('firstFrame', undefined);
       this._canvas.dispatchEvent(new CustomEvent(SPLAT_EVT_FIRST_FRAME, { bubbles: true }));
       this._syncRenderLoopState();
-    });
+    };
+
+    this._app.on('postrender', announceFirstFrame);
 
     progress.dispose();
 
@@ -1256,6 +1302,7 @@ export class SuperSplatViewer implements IDisposable {
     const attrs = this._document.splats[0];
     this._splatEntity = new Entity('Scene');
     this._splatEntity.addComponent('gsplat', { asset: splatAsset });
+    this._watchSplatSorting();
     this._splatEntity.setLocalPosition(new Vec3(...attrs.position));
     this._splatEntity.setLocalRotation(new Quat(...attrs.rotation));
     this._splatEntity.setLocalScale(new Vec3(...attrs.scale));

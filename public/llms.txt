@@ -1,8 +1,10 @@
 # LichtFeld Studio
 
-> LichtFeld Studio is a free, open-source (GPLv3) desktop application for 3D Gaussian Splatting on Windows and Linux. It trains Gaussian Splats from photos or video on an NVIDIA GPU, and it is a full Gaussian Splat editor: open existing splats, select and delete splats, remove floaters, crop, set real-world scale, align separately trained models, compose and export.
+> LichtFeld Studio is a free, open-source (GPLv3) desktop application for 3D Gaussian Splatting on Windows and Linux. It tracks cameras from video, 360° recordings and LiDAR captures, trains static and animated (4D) Gaussian Splats on an NVIDIA GPU, and it is a full Gaussian Splat editor: open existing splats, select and delete splats, remove floaters, crop, set real-world scale, align separately trained models, compose and export.
 
-Editing works on splats from any source, not only on scenes trained in LichtFeld Studio. It opens PLY, SOG, SSOG, SPZ, GLB, RAD and USD (USDA, USDC, USDZ) files and exports PLY, SOG, SSOG, SPZ, GLB, RAD, OpenUSD, NuRec USDZ, COLMAP sparse and a standalone HTML viewer. Selection tools: brush, rectangle, polygon, lasso, ring, color, box and sphere, plus histogram selection (opacity, scale) and a depth box that limits any tool to a depth range. Requirements: an NVIDIA GPU with compute capability 7.5 or newer. The source is free on GitHub; the prebuilt Windows binary is available through the LichtFeld portal for a minimum contribution of $30.
+The current release is v0.5.5 (December 2026). It added camera tracking from video (SLAM), Tersus MVP-S1 LiDAR import, 4D Gaussian splats, a Blender plugin, OpenXR VR, polygon cropping and faster training with less VRAM.
+
+Training starts from normal, fisheye or 360° video, COLMAP or OPF datasets, or LiDAR captures. Editing works on splats from any source, not only on scenes trained in LichtFeld Studio. It opens PLY, SOG, SSOG, SPZ, GLB, RAD, USD (USDA, USDC, USDZ), ASOG, Open4DGS TRiGS and XGRIDS LCC2 files and exports PLY, SOG, SSOG, SPZ, GLB, RAD, OpenUSD, NuRec USDZ, ASOG, TRiGS, COLMAP sparse, voxel schematics (.schem) and a standalone HTML viewer. Selection tools: brush, rectangle, polygon, lasso, ring, color, box and sphere, plus histogram selection (opacity, scale) and a depth box that limits any tool to a depth range. Requirements: an NVIDIA GPU with compute capability 7.5 or newer. The source is free on GitHub; the prebuilt Windows binary is available through the LichtFeld portal for a minimum contribution of $30.
 
 ## Editing
 
@@ -12,6 +14,7 @@ Editing works on splats from any source, not only on scenes trained in LichtFeld
 ## Product
 
 - [Home](https://lichtfeld.io/): overview, workflow and FAQ
+- [What is new in v0.5.5](https://lichtfeld.io/blog/release-lichtfeld-studio-v0-5-5/): release post with video
 - [Download](https://portal.lichtfeld.io/): prebuilt Windows builds and the online gallery
 - [Source code](https://github.com/MrNeRF/LichtFeld-Studio): C++23 and CUDA, GPLv3
 - [Gallery](https://lichtfeld.io/showcase/): scenes made with LichtFeld Studio
@@ -19,6 +22,7 @@ Editing works on splats from any source, not only on scenes trained in LichtFeld
 ## Docs
 
 - [Plugin developer guide](https://lichtfeld.io/docs/guide/): build panels, operators and tools in Python
-- [Plugin API reference](https://lichtfeld.io/docs/api-reference/): the Python plugin API
+- [Python application API](https://lichtfeld.io/docs/api-reference/): scenes, selection, training, rendering and files
+- [Plugin and UI API](https://lichtfeld.io/docs/plugin-reference/): panels, menus, widgets and tools
 - [Plugins](https://lichtfeld.io/plugins/): plugin registry
 - [Blog](https://lichtfeld.io/blog/): release notes and previews

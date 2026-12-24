@@ -81,9 +81,7 @@ const mocks = vi.hoisted(() => {
       prerelease: false,
       published_at: "2023-12-01T00:00:00Z",
       created_at: "2023-12-01T00:00:00Z",
-      assets: [
-        { name: "linux.tar.gz", download_count: 200 },
-      ],
+      assets: [{ name: "linux.tar.gz", download_count: 200 }],
     },
     {
       tag_name: "v0.8.0-draft",
@@ -92,9 +90,7 @@ const mocks = vi.hoisted(() => {
       prerelease: false,
       published_at: null,
       created_at: "2023-11-01T00:00:00Z",
-      assets: [
-        { name: "linux.tar.gz", download_count: 50 },
-      ],
+      assets: [{ name: "linux.tar.gz", download_count: 50 }],
     },
   ];
 
@@ -173,6 +169,30 @@ describe("GitHub Service", () => {
   // -----------------------------------------------------------------------
 
   describe("getContributors", () => {
+    it("retries without the token when GitHub rejects it", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      mocks.mockPaginate
+        .mockRejectedValueOnce(Object.assign(new Error("Bad credentials"), { status: 401 }))
+        .mockResolvedValueOnce(mocks.mockContributorsList);
+
+      const { getContributors } = await import("@/services/github");
+      const result = await getContributors();
+
+      expect(result).toHaveLength(2);
+      expect(mocks.MockOctokit).toHaveBeenCalledTimes(2);
+      expect(mocks.MockOctokit).toHaveBeenLastCalledWith();
+    });
+
+    it("does not retry other failures", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mocks.mockPaginate.mockRejectedValue(Object.assign(new Error("Rate limited"), { status: 403 }));
+
+      const { getContributors } = await import("@/services/github");
+
+      expect(await getContributors()).toEqual([]);
+      expect(mocks.mockPaginate).toHaveBeenCalledTimes(1);
+    });
+
     it("should fetch and return contributors, filtering out bots", async () => {
       // Arrange: Set up the mock to return our test data
       mocks.mockPaginate.mockResolvedValue(mocks.mockContributorsList);

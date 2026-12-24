@@ -4,9 +4,9 @@
   "name": "lichtfeld_capture_bridge",
   "displayName": "Capture Bridge",
   "summary": "Build COLMAP datasets for 3DGS from photos, video or 360° footage. Preview cameras and colored points in LichtFeld Studio.",
-  "description": "LoopMap and VGGT-Omega align overlapping batches of ordered photos or video frames. They choose a batch size based on free GPU memory, retry smaller batches when memory runs out and reuse cached results. You can refine camera poses with COLMAP before training. A seam avoidance mode is available for original GoPro MAX2 footage. Both models require a separate CUDA environment and approved checkpoints. The models and their outputs are for noncommercial research only. Studio SLAM works without Meta checkpoints. The LoopMap workflow was tested on Windows and Linux.",
+  "description": "LoopMap and VGGT-Omega align overlapping batches of ordered photos or video frames, adapt to available GPU memory and reuse cached predictions. Optional COLMAP pose refinement prepares up to four high-resolution photos at a time and uses CUDA when available, with CPU fallback. Original GoPro MAX2 footage supports seam avoidance. Both models require approved checkpoints and a separate CUDA environment. The models and their outputs are for noncommercial research only. Studio SLAM works without Meta checkpoints.",
   "author": "KuoFengYuan",
-  "latestVersion": "0.2.0",
+  "latestVersion": "0.2.1",
   "lichtfeldVersion": ">=0.5.5.dev0",
   "pluginApi": ">=1,<2",
   "requiredFeatures": [
@@ -29,7 +29,7 @@
   "repository": "https://github.com/KuoFengYuan/lichtfeld-capture-bridge",
   "versions": [
     {
-      "version": "0.2.0",
+      "version": "0.2.1",
       "lichtfeldVersion": ">=0.5.5.dev0",
       "pluginApi": ">=1,<2",
       "requiredFeatures": [
@@ -38,6 +38,17 @@
       ],
       "dependencies": [],
       "gitRef": "main"
+    },
+    {
+      "version": "0.2.0",
+      "lichtfeldVersion": ">=0.5.5.dev0",
+      "pluginApi": ">=1,<2",
+      "requiredFeatures": [
+        "panels.v1",
+        "capabilities.v1"
+      ],
+      "dependencies": [],
+      "gitRef": "v0.2.0"
     },
     {
       "version": "0.1.0",

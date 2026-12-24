@@ -1,0 +1,65 @@
+{
+  "id": "community:lichtfeld_capture_bridge",
+  "namespace": "community",
+  "name": "lichtfeld_capture_bridge",
+  "displayName": "Capture Bridge",
+  "summary": "Build COLMAP datasets for 3DGS from photos, video or 360° footage. Preview cameras and colored points in LichtFeld Studio.",
+  "description": "LoopMap and VGGT-Omega align overlapping batches of ordered photos or video frames, adapt to available GPU memory and reuse cached predictions. Optional COLMAP pose refinement prepares up to four high-resolution photos at a time and uses CUDA when available, with CPU fallback. Original GoPro MAX2 footage supports seam avoidance. Both models require approved checkpoints and a separate CUDA environment. The models and their outputs are for noncommercial research only. Studio SLAM works without Meta checkpoints.",
+  "author": "KuoFengYuan",
+  "latestVersion": "0.2.1",
+  "lichtfeldVersion": ">=0.5.5.dev0",
+  "pluginApi": ">=1,<2",
+  "requiredFeatures": [
+    "panels.v1",
+    "capabilities.v1"
+  ],
+  "downloads": 0,
+  "keywords": [
+    "capture bridge",
+    "colmap",
+    "loopmap",
+    "vggt-omega",
+    "slam",
+    "360",
+    "gopro",
+    "max2",
+    "video",
+    "3dgs"
+  ],
+  "repository": "https://github.com/KuoFengYuan/lichtfeld-capture-bridge",
+  "versions": [
+    {
+      "version": "0.2.1",
+      "lichtfeldVersion": ">=0.5.5.dev0",
+      "pluginApi": ">=1,<2",
+      "requiredFeatures": [
+        "panels.v1",
+        "capabilities.v1"
+      ],
+      "dependencies": [],
+      "gitRef": "main"
+    },
+    {
+      "version": "0.2.0",
+      "lichtfeldVersion": ">=0.5.5.dev0",
+      "pluginApi": ">=1,<2",
+      "requiredFeatures": [
+        "panels.v1",
+        "capabilities.v1"
+      ],
+      "dependencies": [],
+      "gitRef": "v0.2.0"
+    },
+    {
+      "version": "0.1.0",
+      "lichtfeldVersion": ">=0.5.5.dev0",
+      "pluginApi": ">=1,<2",
+      "requiredFeatures": [
+        "panels.v1",
+        "capabilities.v1"
+      ],
+      "dependencies": [],
+      "gitRef": "v0.1.0"
+    }
+  ]
+}

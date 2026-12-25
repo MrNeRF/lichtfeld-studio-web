@@ -6,7 +6,7 @@
   "summary": "Export HTML viewers with Z up and turn upside-down splats over.",
   "description": "LichtFeld's HTML viewer export assumes Y down, so Z-up drone and survey scenes lie on their side. This plugin exports HTML viewers with +Z or -Z up, fixes HTML files exported earlier, and can turn a splat over that is stored upside down. The exported file opens from the panel with one click. Panel in English and German.",
   "author": "mradeck",
-  "latestVersion": "2612.3.0",
+  "latestVersion": "2612.3.1",
   "lichtfeldVersion": ">=0.5.4",
   "pluginApi": ">=1,<2",
   "requiredFeatures": [],
@@ -14,6 +14,15 @@
   "keywords": ["html", "export", "viewer", "z-up", "orientation", "drone", "survey"],
   "repository": "https://github.com/mradeck/lichtfeld-html-zup-fix",
   "versions": [
+    {
+      "version": "2612.3.1",
+      "pluginApi": ">=1,<2",
+      "lichtfeldVersion": ">=0.5.4",
+      "requiredFeatures": [],
+      "dependencies": [],
+      "gitRef": "826766f0067800c7cbe342d4a54f3e3582685dd7",
+      "checksum": "5f263ca189522875046bb13a49bef91f48d975f0cf22eea3ff5cf9ccb4507a64"
+    },
     {
       "version": "2612.3.0",
       "pluginApi": ">=1,<2",

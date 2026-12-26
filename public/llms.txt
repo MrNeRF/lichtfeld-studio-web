@@ -20,11 +20,22 @@ Training starts from normal, fisheye or 360° video, COLMAP or OPF datasets, or 
 - [Portal](https://portal.lichtfeld.io/): accounts with the prebuilt Windows builds and 300 MB of web space for sharing splats by link (beta)
 - [Source code](https://github.com/MrNeRF/LichtFeld-Studio): C++23 and CUDA, GPLv3
 - [Gallery](https://lichtfeld.io/showcase/): scenes made with LichtFeld Studio
-
-## Docs
-
-- [Plugin developer guide](https://lichtfeld.io/docs/guide/): build panels, operators and tools in Python
-- [Python application API](https://lichtfeld.io/docs/api-reference/): scenes, selection, training, rendering and files
-- [Plugin and UI API](https://lichtfeld.io/docs/plugin-reference/): panels, menus, widgets and tools
 - [Plugins](https://lichtfeld.io/plugins/): plugin registry
 - [Blog](https://lichtfeld.io/blog/): release notes and previews
+
+## Docs (v0.5.5)
+
+- [Documentation hub](https://lichtfeld.io/docs/): searchable LichtFeld Studio 0.5.5 docs with live verification status
+- [Getting started](https://lichtfeld.io/docs/getting-started/): hardware requirements, installation, and your first project
+- [Projects and formats](https://lichtfeld.io/docs/getting-started/projects-and-formats/): `.licht` project format, import/export, RAD, LOD, SOG, SPZ, and USD
+- [Capture and GPU SLAM](https://lichtfeld.io/docs/workflows/capture-and-slam/): video, 360° dual-fisheye, multi-camera rigs, LiDAR, LUTs, and SAM masking
+- [Training and optimization](https://lichtfeld.io/docs/workflows/training-and-optimization/): `mrnf`/`mcmc`/`igs+` strategies, LiDAR priors, skysphere, optics, and batch training
+- [Temporal 4DGS](https://lichtfeld.io/docs/workflows/temporal-4dgs/): dynamic 4D Gaussian Splatting capture manifests, training, and playback
+- [Editor and viewport](https://lichtfeld.io/docs/workflows/editor-and-viewport/): selection tools, crop, alignment, user shaders, and rendering modes
+- [CLI reference](https://lichtfeld.io/docs/reference/cli/): all top-level flags and subcommands (`convert`, `voxelize`, `compare`, `eval`, `mesh2splat`, `mask-video`, `preprocess`, `batch-train`, `plugin`, `licht`)
+- [MCP server reference](https://lichtfeld.io/docs/reference/mcp/): Model Context Protocol tools, resources, and external client setup
+- [Configuration reference](https://lichtfeld.io/docs/reference/configuration/): optimization configs, batch/temporal manifests, SLAM calibration, and themes
+- [Python scripting and tensors](https://lichtfeld.io/docs/python/scripting-and-tensors/): headless scripts, zero-copy CUDA tensors, DLPack, and `lf.io`
+- [RmlUI and UI development](https://lichtfeld.io/docs/python/rmlui-and-ui/): retained panels, RML templates, RCSS styling, menus, and hooks
+- [Plugin developer guide](https://lichtfeld.io/docs/guide/): build panels, operators, tools, and signals in Python
+- [Plugin API reference](https://lichtfeld.io/docs/api-reference/): the Python plugin and application API reference

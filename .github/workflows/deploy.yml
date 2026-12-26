@@ -40,9 +40,21 @@ jobs:
           check-latest: true
           cache: pnpm
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python typing dependencies for Pyright
+        run: python -m pip install --quiet numpy typing-extensions
+
       # Install dependencies using pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Verify executable documentation before building
+      - name: Verify executable docs (Tier 1)
+        run: pnpm docs:verify -- --fail-on-orphans
 
       # Build for the canonical repo on the custom domain (root path).
       # Forces Astro `site` and `base` so assets resolve at https://lichtfeld.io/ (no subpath).

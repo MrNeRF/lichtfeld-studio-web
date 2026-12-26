@@ -27,7 +27,12 @@
     "build:local": "node --eval \"require('child_process').execSync('pnpm run build',{stdio:'inherit',env:{...process.env,BASE_PATH:'/',SITE_URL:'http://localhost:8787'}})\"",
     "dev:stats": "pnpm run db:reset && pnpm run db:seed && pnpm run build:local && pnpm run preview",
     "worker:collect": "curl -X POST http://localhost:8787/collect",
-    "worker:db:init": "cd workers/stats-collector && pnpm run db:init"
+    "worker:db:init": "cd workers/stats-collector && pnpm run db:init",
+    "docs:sync": "node scripts/sync-docs.mjs",
+    "docs:sync:check": "node scripts/sync-docs.mjs --check",
+    "docs:verify": "node docs-harness/scripts/verify-docs.mjs",
+    "docs:run": "python3.12 docs-harness/scripts/run-docs.py",
+    "docs:extract": "python3.12 docs-harness/scripts/extract-v055-manifests.py"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.6.0",
@@ -44,6 +49,7 @@
     "@vitest/coverage-v8": "^4.0.16",
     "prettier": "^3.7.4",
     "prettier-plugin-astro": "^0.14.1",
+    "pyright": "^1.1.414",
     "sass": "^1.97.1",
     "vitest": "^4.0.16",
     "wrangler": "^4.61.0"

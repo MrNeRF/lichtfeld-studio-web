@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
+import remarkDocSnippets from "./src/plugins/remark-doc-snippets.mjs";
 
 // https://astro.build/config
 export default defineConfig({
@@ -10,6 +11,10 @@ export default defineConfig({
     // Reference: https://docs.astro.build/en/guides/integrations-guide/sitemap/
     sitemap(),
   ],
+
+  markdown: {
+    remarkPlugins: [remarkDocSnippets],
+  },
 
   // Derive site/base automatically when building on GitHub Actions so forks
   // publish at https://<owner>.github.io/<repo>/ without changing the code.

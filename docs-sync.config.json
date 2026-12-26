@@ -1,0 +1,40 @@
+{
+  "version": "0.5.5",
+  "sourceRepo": "MrNeRF/LichtFeld-Studio",
+  "defaultRef": "v0.5.5",
+  "defaultLocalSource": "../gaussian-splatting-cuda-docs-0.5.5",
+  "metaOutput": "src/data/docs-sync-meta.json",
+  "mappings": [
+    {
+      "from": "docs/site",
+      "to": "src/content/docs",
+      "type": "dir",
+      "clean": true,
+      "exclude": ["assets"]
+    },
+    {
+      "from": "docs/site/assets",
+      "to": "public/static/docs",
+      "type": "dir",
+      "clean": true,
+      "optional": true
+    },
+    {
+      "from": "docs/snippets",
+      "to": "docs-snippets",
+      "type": "dir",
+      "clean": true
+    },
+    {
+      "from": "docs/harness/v0.5.5",
+      "to": "docs-harness/v0.5.5",
+      "type": "dir",
+      "clean": true
+    },
+    {
+      "from": "docs/harness/scripts/run-docs.py",
+      "to": "docs-harness/scripts/run-docs.py",
+      "type": "file"
+    }
+  ]
+}

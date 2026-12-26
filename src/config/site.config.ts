@@ -235,9 +235,52 @@ export const NAVIGATION = {
   "/showcase/": "Gallery",
   "/gaussian-splat-editor/": "Gaussian Splat Editor",
   "/plugins/": "Plugins",
+  "/docs/": "Docs",
   "/contribute/": "Contribute",
   "/bounty/": "Bounties",
 } as const;
+
+// ============================================================================
+// Documentation Sections & Metadata
+// ============================================================================
+
+export type DocsSectionId = "getting-started" | "workflows" | "reference" | "python-plugins";
+
+export interface DocsSectionMeta {
+  id: DocsSectionId;
+  title: string;
+  description: string;
+  order: number;
+}
+
+export const DOCS_VERSION = "0.5.5";
+
+export const DOCS_SECTIONS: readonly DocsSectionMeta[] = [
+  {
+    id: "getting-started",
+    title: "Getting Started",
+    description: "Install LichtFeld Studio, verify your GPU environment, and work with .licht projects and splat formats.",
+    order: 1,
+  },
+  {
+    id: "workflows",
+    title: "Core Workflows",
+    description: "Capture & native GPU SLAM, 3DGS training and LiDAR priors, temporal 4DGS, and interactive editing.",
+    order: 2,
+  },
+  {
+    id: "reference",
+    title: "Reference",
+    description: "Complete CLI subcommands and flags, MCP server tools and resources, and configuration schemas.",
+    order: 3,
+  },
+  {
+    id: "python-plugins",
+    title: "Python & Plugins",
+    description: "Embedded Python scripting, zero-copy CUDA tensors, RmlUI panels, and the v1 plugin API.",
+    order: 4,
+  },
+] as const;
 
 // ============================================================================
 // PWA Manifest Configuration

@@ -94,16 +94,39 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
   return breadcrumbs;
 }
 
+const SEGMENT_ACRONYMS: Record<string, string> = {
+  cli: "CLI",
+  mcp: "MCP",
+  api: "API",
+  "4dgs": "4DGS",
+  "3dgs": "3DGS",
+  slam: "SLAM",
+  rmlui: "RmlUI",
+  ui: "UI",
+  vr: "VR",
+  json: "JSON",
+  lidar: "LiDAR",
+  usd: "USD",
+  ply: "PLY",
+};
+
+const LOWERCASE_CONNECTORS = new Set(["and", "of", "the", "in", "on", "for", "to"]);
+
 /**
  * Format a URL segment into a human-readable name.
- * Converts kebab-case to Title Case.
+ * Converts kebab-case to Title Case while preserving known technical acronyms.
  *
- * Example: "build-on-windows" -> "Build On Windows"
+ * Example: "api-reference" -> "API Reference", "temporal-4dgs" -> "Temporal 4DGS"
  */
 function formatSegmentName(segment: string): string {
   return segment
     .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .map((word, index) => {
+      const lower = word.toLowerCase();
+      if (SEGMENT_ACRONYMS[lower]) return SEGMENT_ACRONYMS[lower];
+      if (index > 0 && LOWERCASE_CONNECTORS.has(lower)) return lower;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
     .join(" ");
 }
 

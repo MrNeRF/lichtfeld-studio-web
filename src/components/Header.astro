@@ -1,14 +1,9 @@
 ---
 import lichtFeldLogo from "@/assets/lichtfeld-logo.svg";
 import lichtFeldLogoWhite from "@/assets/lichtfeld-logo-white.svg";
-import { getCollection } from "astro:content";
 import NavMenu from "@/components/NavMenu.astro";
 
 const base = import.meta.env.BASE_URL;
-
-const bounties = (await getCollection("bounty")).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
-
-const latestBountyPath = `${base}bounty/`;
 ---
 
 <script>
@@ -77,8 +72,7 @@ const latestBountyPath = `${base}bounty/`;
       <span class="site-header__toggle-icon"></span>
     </button>
     <div class="site-header__nav-container" id="nav-content">
-      <!-- The centralized navigation menu component -->
-      <NavMenu bountiesHref={latestBountyPath} />
+      <NavMenu />
     </div>
   </div>
 </header>
@@ -177,10 +171,10 @@ const latestBountyPath = `${base}bounty/`;
   }
 
   /**
-   * Collapsed header below the extra-large breakpoint, where the full row of
-   * nav links no longer fits next to the logo.
+   * Collapsed header below desktop, where the row of nav links no longer fits
+   * next to the logo.
    */
-  @media (max-width: 1199.98px) {
+  @media (max-width: 991.98px) {
     .site-header__brand img {
       height: 20px;
     }

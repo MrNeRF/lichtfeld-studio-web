@@ -1,163 +1,64 @@
 ---
 /**
- * Centralized, reusable navigation menu.
+ * NavMenu.astro
  *
- * Props:
- *  - bountiesHref: string — latest bounty page to link to.
- *
- * Behavior:
- *  - Highlights active items with a custom 'is-active' class.
+ * The site's main menu: Home, five destinations, the download button and the
+ * theme toggle. Everything else (community links, bounties, sign-in) is in the footer.
  */
+import { ANALYTICS_EVENTS } from "@/utils/analytics";
 import { withBase } from "@/utils/navigation";
-import { GITHUB_REPO_URL, DISCORD_URL, LICHTFELD_SIGNUP_URL, YOUTUBE_CHANNEL_URL } from "@/constants/project";
 
-const { bountiesHref } = Astro.props as { bountiesHref: string };
-
-/** Navigation base URL & current path. */
 const base = import.meta.env.BASE_URL;
 const currentPath = Astro.url.pathname;
 
-/** Route constants with base-aware URLs. */
-const ROUTES = {
-  blog: withBase(base, "/blog"),
-  plugins: withBase(base, "/plugins"),
-  docs: withBase(base, "/docs"),
-  showcase: withBase(base, "/showcase"),
-  editor: withBase(base, "/gaussian-splat-editor"),
-  contribute: withBase(base, "/contribute"),
-} as const;
+const items = [
+  { label: "Home", href: withBase(base, "/") },
+  { label: "Editor", href: withBase(base, "/gaussian-splat-editor/") },
+  { label: "Gallery", href: withBase(base, "/showcase/") },
+  { label: "Plugins", href: withBase(base, "/plugins/") },
+  { label: "Docs", href: withBase(base, "/docs/") },
+  { label: "Blog", href: withBase(base, "/blog/") },
+];
+const downloadHref = withBase(base, "/download/");
 
-/** Normalize a path to avoid trailing-slash mismatches when comparing. */
-const normalize = (p: string) => (p.endsWith("/") ? p.slice(0, -1) : p);
-
-/** Active checks for top-level items. */
-const isHomeActive = normalize(currentPath) === normalize(base);
-const isBlogActive = currentPath.startsWith(ROUTES.blog);
-const isBountiesActive = currentPath.startsWith(`${normalize(base)}/bounty/`);
-const isShowcaseActive = normalize(currentPath) === normalize(ROUTES.showcase);
-const isEditorActive = currentPath.startsWith(ROUTES.editor);
-const isPluginsActive = currentPath.startsWith(ROUTES.plugins);
-const isDocsActive = currentPath.startsWith(ROUTES.docs);
-
-/** Any /contribute* page activates the parent "Contribute" item. */
-const isContributeActive = currentPath.startsWith(ROUTES.contribute);
+/** Home covers only itself; every other item covers its page and everything below it. */
+const isActive = (href: string) => (href === items[0].href ? currentPath === href : `${currentPath}/`.startsWith(href));
 ---
 
 <ul class="nav-menu">
-  <!-- Home -->
-  <li class="nav-menu__item">
-    <a href={base} class:list={["nav-menu__link", { "is-active": isHomeActive }]}>Home</a>
-  </li>
+  {
+    items.map((item) => (
+      <li class="nav-menu__item">
+        <a
+          href={item.href}
+          class:list={["nav-menu__link", { "is-active": isActive(item.href) }]}
+          aria-current={isActive(item.href) ? "page" : undefined}
+        >
+          {item.label}
+        </a>
+      </li>
+    ))
+  }
 
-  <!-- Blog -->
-  <li class="nav-menu__item">
-    <a href={ROUTES.blog} class:list={["nav-menu__link", { "is-active": isBlogActive }]}>Blog</a>
-  </li>
-
-  <!-- Gallery -->
-  <li class="nav-menu__item">
-    <a href={ROUTES.showcase} class:list={["nav-menu__link", { "is-active": isShowcaseActive }]}>Gallery</a>
-  </li>
-
-  <!-- Gaussian Splat editor guide -->
-  <li class="nav-menu__item">
-    <a href={ROUTES.editor} class:list={["nav-menu__link", { "is-active": isEditorActive }]}>Editor</a>
-  </li>
-
-  <!-- Get the app (portal sign-up; members are redirected to their dashboard) -->
   <li class="nav-menu__item nav-menu__item--cta">
     <a
-      href={LICHTFELD_SIGNUP_URL}
-      target="_blank"
-      rel="noopener noreferrer"
+      href={downloadHref}
       class="nav-menu__link nav-menu__link--cta"
-      data-analytics-outbound="lichtfeld_portal"
-      data-analytics-placement="nav"
+      aria-current={isActive(downloadHref) ? "page" : undefined}
+      data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+      data-analytics-prop-placement="nav"
+      data-analytics-prop-target="download"
     >
       Get the app
     </a>
   </li>
 
-  <!-- Contribute -->
-  <li class="nav-menu__item">
-    <a
-      href={ROUTES.contribute}
-      class:list={["nav-menu__link", { "is-active": isContributeActive }]}
-      aria-current={isContributeActive ? "page" : undefined}
-    >
-      Contribute
-    </a>
-  </li>
-
-  <!-- Plugins -->
-  <li class="nav-menu__item">
-    <a href={ROUTES.plugins} class:list={["nav-menu__link", { "is-active": isPluginsActive }]}>Plugins</a>
-  </li>
-
-  <!-- Docs -->
-  <li class="nav-menu__item">
-    <a href={ROUTES.docs} class:list={["nav-menu__link", { "is-active": isDocsActive }]}>Docs</a>
-  </li>
-
-  <!-- Bounties -->
-  <li class="nav-menu__item">
-    <a href={bountiesHref} class:list={["nav-menu__link", { "is-active": isBountiesActive }]}>Bounties</a>
-  </li>
-
-  <!-- External links and theme control. Desktop remains icon-only; mobile uses labeled rows. -->
-  <li class="nav-menu__item nav-menu__item--menu-footer nav-menu__item--menu-footer-start">
-    <a
-      href={YOUTUBE_CHANNEL_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      class="nav-menu__link nav-menu__link--icon-only nav-menu__footer-link"
-      aria-label="YouTube"
-      data-analytics-outbound="youtube_channel"
-      data-analytics-placement="nav"
-    >
-      <i class="bi bi-youtube" aria-hidden="true"></i>
-      <span class="nav-menu__footer-label">YouTube</span>
-    </a>
-  </li>
-  <li class="nav-menu__item nav-menu__item--menu-footer">
-    <a
-      href={DISCORD_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      class="nav-menu__link nav-menu__link--icon-only nav-menu__footer-link"
-      aria-label="Discord"
-      data-analytics-outbound="discord"
-      data-analytics-placement="nav"
-    >
-      <i class="bi bi-discord" aria-hidden="true"></i>
-      <span class="nav-menu__footer-label">Discord</span>
-    </a>
-  </li>
-  <li class="nav-menu__item nav-menu__item--menu-footer">
-    <a
-      href={GITHUB_REPO_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      class="nav-menu__link nav-menu__link--icon-only nav-menu__footer-link"
-      aria-label="GitHub"
-      data-analytics-outbound="github_repo"
-      data-analytics-placement="nav"
-    >
-      <i class="bi bi-github" aria-hidden="true"></i>
-      <span class="nav-menu__footer-label">GitHub</span>
-    </a>
-  </li>
-
   <!-- Theme toggle (light / dark) -->
-  <li class="nav-menu__item nav-menu__item--theme nav-menu__item--menu-footer">
-    <button
-      type="button"
-      class="nav-menu__link nav-menu__link--icon-only nav-menu__footer-link theme-toggle"
-      aria-label="Toggle dark mode"
-    >
+  <li class="nav-menu__item nav-menu__item--theme">
+    <button type="button" class="nav-menu__link nav-menu__link--icon-only theme-toggle" aria-label="Toggle dark mode">
       <i class="bi bi-moon-stars-fill theme-toggle__moon" aria-hidden="true"></i>
       <i class="bi bi-sun-fill theme-toggle__sun" aria-hidden="true"></i>
-      <span class="nav-menu__footer-label">Theme</span>
+      <span class="theme-toggle__label">Theme</span>
     </button>
   </li>
 </ul>
@@ -188,115 +89,7 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
   })();
 </script>
 
-<script type="module">
-  /**
-   * Manages desktop hover-intent and mobile click-toggle for custom dropdowns.
-   * On mobile, the entire dropdown container acts as a single toggle button.
-   */
-  const HOVER_DELAY_MS = 150; // A small delay to prevent accidental closing.
-  const DESKTOP_MEDIA_QUERY = "(min-width: 1200px)";
-
-  /**
-   * Attaches interactive dropdown behavior to a single dropdown container.
-   * @param {HTMLElement} dropdownEl The parent `.nav-menu__dropdown` element.
-   */
-  function initializeDropdown(dropdownEl) {
-    const container = dropdownEl.querySelector(".nav-menu__dropdown-container");
-    const toggle = dropdownEl.querySelector(".nav-menu__dropdown-toggle");
-    const submenu = dropdownEl.querySelector(".nav-menu__submenu");
-    const link = dropdownEl.querySelector(".nav-menu__dropdown-container .nav-menu__link");
-
-    if (!container || !toggle || !submenu || !link) {
-      console.error("Dropdown is missing a container, link, toggle, or submenu.", dropdownEl);
-      return;
-    }
-
-    let hideTimer; // Timer for delayed closing on hover.
-
-    const show = () => {
-      if (hideTimer) clearTimeout(hideTimer);
-      dropdownEl.classList.add("is-open");
-      toggle.setAttribute("aria-expanded", "true");
-    };
-
-    const hide = () => {
-      dropdownEl.classList.remove("is-open");
-      toggle.setAttribute("aria-expanded", "false");
-    };
-
-    const scheduleHide = () => {
-      if (hideTimer) clearTimeout(hideTimer);
-      hideTimer = setTimeout(hide, HOVER_DELAY_MS);
-    };
-
-    // --- Desktop Hover Logic ---
-    const handleDesktopMouseEnter = () => {
-      if (window.matchMedia(DESKTOP_MEDIA_QUERY).matches) {
-        show();
-      }
-    };
-
-    const handleDesktopMouseLeave = () => {
-      if (window.matchMedia(DESKTOP_MEDIA_QUERY).matches) {
-        scheduleHide();
-      }
-    };
-
-    dropdownEl.addEventListener("mouseenter", handleDesktopMouseEnter);
-    dropdownEl.addEventListener("mouseleave", handleDesktopMouseLeave);
-
-    // --- Unified Click Logic ---
-    // A single click handler on the container manages all click interactions.
-    const handleContainerClick = (event) => {
-      // On desktop, if the click is on the link part, allow default navigation.
-      if (link.contains(event.target) && window.matchMedia(DESKTOP_MEDIA_QUERY).matches) {
-        return; // Let the browser navigate.
-      }
-
-      // In all other cases (mobile clicks, or desktop clicks on the caret/padding),
-      // prevent default behavior and toggle the menu.
-      event.preventDefault();
-      const isOpen = dropdownEl.classList.toggle("is-open");
-      toggle.setAttribute("aria-expanded", String(isOpen));
-    };
-
-    container.addEventListener("click", handleContainerClick);
-
-    // --- Accessibility & Cleanup ---
-    // Close dropdown if the user clicks anywhere outside of it.
-    document.addEventListener("click", (event) => {
-      if (!dropdownEl.contains(event.target) && dropdownEl.classList.contains("is-open")) {
-        hide();
-      }
-    });
-
-    // Close dropdown with the 'Escape' key for keyboard navigation.
-    dropdownEl.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        hide();
-        toggle.focus(); // Return focus to the toggle button.
-      }
-    });
-  }
-
-  /** Finds and initializes all dropdowns on the page. */
-  function initializeAllDropdowns() {
-    document.querySelectorAll(".nav-menu__dropdown").forEach(initializeDropdown);
-  }
-
-  // Defer script execution until the DOM is ready.
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initializeAllDropdowns, { once: true });
-  } else {
-    initializeAllDropdowns();
-  }
-</script>
-
 <style>
-  :root {
-    /* Shared design tokens are now in /src/styles/theme.css */
-  }
-
   .nav-menu {
     display: flex;
     list-style: none;
@@ -314,7 +107,7 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.55rem 0.58rem;
+    padding: 0.55rem 0.8rem;
     color: var(--color-body);
     font-size: 0.95rem;
     font-weight: 700;
@@ -333,7 +126,7 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
     background: var(--nav-hover-bg);
   }
 
-  /* Icon-only links (Discord, GitHub) */
+  /* Icon-only button (theme toggle) */
   .nav-menu__link--icon-only {
     justify-content: center;
     min-width: 2.5rem;
@@ -342,35 +135,8 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
     font-size: 1.15rem;
   }
 
-  .nav-menu__footer-label {
+  .theme-toggle__label {
     display: none;
-  }
-
-  /* Token-driven social icon colors */
-  .nav-menu__link--icon-only .bi-youtube {
-    color: var(--color-muted);
-  }
-
-  .nav-menu__link--icon-only .bi-discord {
-    color: var(--color-primary-link);
-  }
-
-  /* GitHub brand color (theme-aware: dark on light, light on dark) */
-  .nav-menu__link--icon-only .bi-github {
-    color: var(--color-icon-github);
-  }
-
-  /* Hover effect for social icons */
-  .nav-menu__link--icon-only:hover .bi-youtube {
-    color: var(--color-heading);
-  }
-
-  .nav-menu__link--icon-only:hover .bi-discord {
-    color: var(--color-primary-link-hover);
-  }
-
-  .nav-menu__link--icon-only:hover .bi-github {
-    color: var(--color-heading);
   }
 
   /* Theme toggle button: reset native button chrome, reuse icon-only sizing. */
@@ -399,27 +165,8 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
     display: inline-flex;
   }
 
-  /* Add spacing before the first social icon */
-  .nav-menu__item:has(.nav-menu__link--icon-only) {
+  .nav-menu__item--theme {
     margin-left: 0.35rem;
-  }
-
-  /* Reset margin for consecutive social icons */
-  .nav-menu__item:has(.nav-menu__link--icon-only) + .nav-menu__item:has(.nav-menu__link--icon-only) {
-    margin-left: 0;
-  }
-
-  /* Screen-reader-only text for accessibility */
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 
   .nav-menu__link.is-active {
@@ -447,106 +194,14 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
   }
 
   /* Nudge the CTA away from the plain text links on desktop. */
-  @media (min-width: 1200px) {
+  @media (min-width: 992px) {
     .nav-menu__item--cta {
       margin-left: 0.35rem;
     }
   }
 
-  /* Container for the split-button dropdown parts */
-  .nav-menu__dropdown-container {
-    display: flex;
-    align-items: center;
-    border-radius: var(--radius-pill);
-    transition:
-      background-color 0.15s ease-in-out,
-      box-shadow 0.15s ease-in-out;
-  }
-
-  .nav-menu__dropdown-container:has(.nav-menu__link.is-active) {
-    background: rgba(var(--color-primary-rgb), 0.08);
-    box-shadow: inset 0 0 0 1px rgba(var(--color-primary-rgb), 0.14);
-  }
-
-  /* Adjust padding for the link part of the split button */
-  .nav-menu__dropdown-container .nav-menu__link {
-    padding-right: 0.25rem;
-  }
-
-  /* The caret/toggle button part of the split button */
-  .nav-menu__dropdown-toggle {
-    display: flex;
-    align-items: center;
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 0.5rem 0.5rem 0.5rem 0;
-    color: var(--color-body);
-    transition:
-      color 0.15s ease-in-out,
-      transform 0.15s ease-in-out;
-  }
-
-  /* The caret icon, created with CSS borders */
-  .nav-menu__dropdown-toggle::after {
-    content: "";
-    display: inline-block;
-    width: 0;
-    height: 0;
-    margin-left: 0.255em;
-    vertical-align: 0.255em;
-    border-top: 0.3em solid;
-    border-right: 0.3em solid transparent;
-    border-bottom: 0;
-    border-left: 0.3em solid transparent;
-  }
-
-  .nav-menu__dropdown-container:has(.nav-menu__link.is-active) .nav-menu__dropdown-toggle {
-    color: var(--color-heading);
-  }
-
-  /* Submenu styles */
-  .nav-menu__submenu {
-    display: none; /* Hidden by default */
-    position: absolute;
-    top: calc(100% + 0.5rem);
-    right: 0;
-    background-color: var(--dropdown-background);
-    backdrop-filter: blur(18px);
-    list-style: none;
-    margin: 0;
-    padding: 0.55rem;
-    min-width: 10rem;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: 1rem;
-    box-shadow: var(--dropdown-shadow);
-    z-index: 1001;
-  }
-
-  .nav-menu__item.is-open .nav-menu__submenu {
-    display: block; /* Show when parent item has 'is-open' class */
-  }
-
-  .nav-menu__submenu-link {
-    display: block;
-    padding: 0.55rem 0.8rem;
-    color: var(--color-text);
-    text-decoration: none;
-    white-space: nowrap;
-    background-color: transparent;
-    border: 0;
-    width: 100%;
-    text-align: left;
-    border-radius: 0.7rem;
-    font-weight: 600;
-  }
-
-  .nav-menu__submenu-link:hover {
-    background-color: rgba(var(--color-primary-rgb), 0.06);
-  }
-
-  /* Collapsed menu: the full row of links needs the extra-large breakpoint. */
-  @media (max-width: 1199.98px) {
+  /* Collapsed menu */
+  @media (max-width: 991.98px) {
     .nav-menu {
       flex-direction: column;
       align-items: stretch;
@@ -572,62 +227,14 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
       box-shadow: inset 0 0 0 1px rgba(var(--color-primary-rgb), 0.14);
     }
 
-    /* Ensure the split dropdown container takes full width and aligns items correctly */
-    .nav-menu__dropdown-container {
-      width: 100%;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0.75rem 1rem; /* Padding is now on the container */
-      cursor: pointer;
-      border-radius: 1rem;
-    }
-
-    /* Remove padding from the link inside, as the container now has it */
-    .nav-menu__dropdown-container .nav-menu__link {
-      padding: 0;
-    }
-
-    .nav-menu__dropdown-container:has(.nav-menu__link.is-active) {
-      background: rgba(var(--color-primary-rgb), 0.08);
-      box-shadow: inset 0 0 0 1px rgba(var(--color-primary-rgb), 0.14);
-    }
-
-    .nav-menu__dropdown-container .nav-menu__link.is-active {
-      background: transparent;
-      box-shadow: none;
-    }
-
-    /* Remove padding from the toggle button as well */
-    .nav-menu__dropdown-toggle {
-      padding: 0;
-      color: var(--color-text);
-    }
-
-    /* Submenu appears inline on mobile */
-    .nav-menu__submenu {
-      position: static;
-      box-shadow: none;
-      border: 1px solid var(--color-border-subtle);
-      margin-top: 0.5rem;
-      padding-left: 0.55rem;
-      min-width: auto;
-      width: 100%;
-    }
-
-    .nav-menu__item--menu-footer-start {
+    .nav-menu__item--theme {
+      margin-left: 0;
       margin-top: 0.55rem;
       padding-top: 0.65rem;
       border-top: 1px solid var(--color-border-subtle);
     }
 
-    .nav-menu__item--menu-footer,
-    .nav-menu__item:has(.nav-menu__link--icon-only),
-    .nav-menu__item:has(.nav-menu__link--icon-only) + .nav-menu__item:has(.nav-menu__link--icon-only) {
-      margin-left: 0;
-    }
-
-    .nav-menu__footer-link.nav-menu__link--icon-only {
+    .theme-toggle.nav-menu__link--icon-only {
       justify-content: flex-start;
       gap: 0.7rem;
       width: 100%;
@@ -637,22 +244,8 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
       font-size: 0.92rem;
     }
 
-    .nav-menu__footer-link.nav-menu__link--icon-only i {
-      width: 1.25rem;
-      color: var(--color-primary-link);
-      text-align: center;
-    }
-
-    .nav-menu__footer-label {
+    .theme-toggle__label {
       display: inline;
-      color: var(--color-body);
-      font-size: 0.92rem;
-      font-weight: 700;
-    }
-
-    .nav-menu__footer-link:hover .nav-menu__footer-label,
-    .nav-menu__footer-link:hover i {
-      color: var(--color-text-hover);
     }
   }
 
@@ -667,26 +260,8 @@ const isContributeActive = currentPath.startsWith(ROUTES.contribute);
       font-size: 0.9rem;
     }
 
-    /* Keep icon-only links at a 2.75rem (44px) minimum tap target */
-    .nav-menu__link--icon-only {
-      min-width: 2.75rem;
-      min-height: 2.75rem;
-      padding: 0.35rem;
-    }
-
-    .nav-menu__footer-link.nav-menu__link--icon-only {
+    .theme-toggle.nav-menu__link--icon-only {
       padding: 0.72rem 0.85rem;
-    }
-
-    .nav-menu__dropdown-container {
-      padding: 0.72rem 0.85rem;
-      border-radius: 0.9rem;
-    }
-
-    .nav-menu__submenu-link {
-      padding: 0.62rem 0.75rem;
-      border-radius: 0.75rem;
-      font-size: 0.9rem;
     }
   }
 </style>

@@ -1,0 +1,317 @@
+---
+/**
+ * download.astro
+ *
+ * Everything needed to decide between the paid Windows build and the free
+ * source: price, what a portal account includes, hardware support and the
+ * questions people ask before paying. Prices and limits mirror the portal.
+ */
+import Layout from "@/layouts/Layout.astro";
+import FaqList, { type FaqItem } from "@/components/FaqList.astro";
+import Specs from "@/components/download/Specs.astro";
+import { SOFTWARE_APP } from "@/config/site.config";
+import {
+  GITHUB_REPO_URL,
+  GITHUB_WIKI_URL,
+  LATEST_RELEASE,
+  LICHTFELD_PORTAL_URL,
+  LICHTFELD_SIGNUP_URL,
+  PORTAL_WEB_SPACE,
+} from "@/constants/project";
+import { ANALYTICS_EVENTS } from "@/utils/analytics";
+import { withBase } from "@/utils/navigation";
+
+const base = import.meta.env.BASE_URL;
+const price = `$${SOFTWARE_APP.offers.price}`;
+const releaseLine = SOFTWARE_APP.offers.releaseLine;
+
+const seoTitle = "Download";
+const seoDescription = `Get LichtFeld Studio v${LATEST_RELEASE.version} for Windows from ${price}, or build it from source for free on Windows and Linux. Prices, hardware requirements and what an account includes.`;
+
+const accountIncludes = [
+  {
+    title: `Every ${releaseLine} release`,
+    text: "Download each update before v0.6 from your dashboard, at no extra cost.",
+  },
+  {
+    title: `${PORTAL_WEB_SPACE} of web space`,
+    text: "Host your splats and share them with a link that opens in any modern browser. In beta.",
+  },
+  { title: "A vote on the roadmap", text: "Suggest features and vote on what gets built next." },
+  { title: "Priority bug support", text: "Bug reports from members are looked at first." },
+];
+
+const faqItems: FaqItem[] = [
+  {
+    question: "Is LichtFeld Studio free?",
+    answer: `The source code is. LichtFeld Studio is open source under the GPLv3 license, so you can build it yourself for free on Windows and Linux. The ready-made Windows build costs at least ${price} on the LichtFeld portal, which funds development.`,
+  },
+  {
+    question: "How do I get the Windows build?",
+    answer:
+      "Create an account on the LichtFeld portal, verify your email address and pay. Access unlocks as soon as the payment is confirmed, and the build is waiting on your dashboard.",
+    answerHtml: `<a href="${LICHTFELD_SIGNUP_URL}" target="_blank" rel="noopener noreferrer">Create an account</a> on the LichtFeld portal, verify your email address and pay. Access unlocks as soon as the payment is confirmed, and the build is waiting on your dashboard.`,
+  },
+  {
+    question: "Do I pay again for updates?",
+    answer: `Not within ${releaseLine}. A one-time payment of ${price} covers all of these releases, up to but not including v0.6. Supporters choose to give $50 or more. Sponsors pay from $500 per year.`,
+  },
+  {
+    question: "What can I do with the web space?",
+    answer: `Every portal account includes ${PORTAL_WEB_SPACE} for sharing splats. Publish from the app or upload a PLY, SOG, SSOG or SPZ file in the browser. Scenes are private until you create a link, and links can expire or be revoked. A compressed scene with one million splats takes about 13 MB.`,
+  },
+  {
+    question: "Is there a ready-made build for Linux?",
+    answer: "No, on Linux you build from source. The project wiki has step-by-step guides for Linux and for Docker.",
+    answerHtml: `No, on Linux you build from source. The project wiki has <a href="${GITHUB_WIKI_URL}#build-instructions" target="_blank" rel="noopener noreferrer">step-by-step guides</a> for Linux and for Docker.`,
+  },
+  {
+    question: "Does it run on a Mac or with an AMD card?",
+    answer:
+      "No. LichtFeld Studio needs an NVIDIA graphics card on Windows or Linux. Splats that somebody shares with you open in the browser on any computer or phone.",
+  },
+];
+---
+
+<Layout title={seoTitle} description={seoDescription}>
+  <article class="download-page">
+    <div class="container content-frame px-4">
+      <header class="shell shell--spacious">
+        <p class="kicker">Download</p>
+        <h1 class="page-hero__title">Get LichtFeld Studio</h1>
+        <p class="page-hero__lead download-page__lead">
+          Buy the ready-made Windows build and fund development, or compile the source yourself for free. The current
+          release is <a href={withBase(base, `/blog/${LATEST_RELEASE.postSlug}/`)}>v{LATEST_RELEASE.version}</a>.
+        </p>
+
+        <div class="download-options">
+          <section class="download-option" aria-labelledby="option-windows">
+            <h2 id="option-windows" class="download-option__name">Windows build</h2>
+            <p class="download-option__price">
+              From {price}
+              <span>one-time</span>
+            </p>
+            <ul class="download-option__points">
+              <li>Ready to run, no compiling</li>
+              <li>Covers every {releaseLine} release</li>
+              <li>Includes {PORTAL_WEB_SPACE} of web space for sharing splats</li>
+              <li>Needs an NVIDIA RTX 20 series card or newer</li>
+            </ul>
+            <div class="download-option__actions">
+              <a
+                class="action-btn action-btn--primary"
+                href={LICHTFELD_SIGNUP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-analytics-outbound="lichtfeld_portal"
+                data-analytics-placement="download_options"
+              >
+                Get the Windows build
+              </a>
+              <a class="download-option__signin" href={LICHTFELD_PORTAL_URL} target="_blank" rel="noopener noreferrer">
+                Already a member? Sign in
+              </a>
+            </div>
+          </section>
+
+          <section class="download-option" aria-labelledby="option-source">
+            <h2 id="option-source" class="download-option__name">Build from source</h2>
+            <p class="download-option__price">Free</p>
+            <ul class="download-option__points">
+              <li>Full source code under GPLv3</li>
+              <li>Guides for Windows, Linux and Docker</li>
+              <li>You compile it yourself, with CUDA 12.8 or newer</li>
+              <li>Needs an NVIDIA GTX 16 series card or newer</li>
+            </ul>
+            <div class="download-option__actions">
+              <a
+                class="action-btn action-btn--secondary"
+                href={`${GITHUB_WIKI_URL}#build-instructions`}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+                data-analytics-prop-placement="download_options"
+                data-analytics-prop-target="build_guide"
+              >
+                Read the build guide
+              </a>
+              <a
+                class="download-option__signin"
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-analytics-outbound="github_repo"
+                data-analytics-placement="download_options"
+              >
+                Source on GitHub
+              </a>
+            </div>
+          </section>
+        </div>
+      </header>
+
+      <section id="account" class="page-section rule-top" aria-labelledby="account-heading">
+        <h2 id="account-heading" class="section-title">What the {price} gets you</h2>
+        <ul class="download-includes">
+          {
+            accountIncludes.map((item) => (
+              <li>
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <Specs />
+
+      <section class="page-section rule-top" aria-labelledby="questions-heading">
+        <h2 id="questions-heading" class="section-title">Before you download</h2>
+        <FaqList items={faqItems} />
+      </section>
+    </div>
+  </article>
+</Layout>
+
+<style>
+  .download-page {
+    padding-block: clamp(1rem, 2.5vw, 2rem) clamp(1.5rem, 4vw, 3rem);
+  }
+
+  .download-page__lead {
+    margin-top: 1.2rem;
+  }
+
+  .download-page__lead a {
+    color: var(--color-primary-link);
+  }
+
+  .download-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.2rem 2.5rem;
+    margin-top: clamp(1.8rem, 3.5vw, 2.8rem);
+  }
+
+  .download-option {
+    display: flex;
+    flex-direction: column;
+    padding-top: 1.3rem;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .download-option__name {
+    margin: 0;
+    color: var(--color-body);
+    font-size: 1.05rem;
+    letter-spacing: -0.01em;
+  }
+
+  .download-option__price {
+    margin: 0.35rem 0 0;
+    color: var(--color-heading);
+    font-family: var(--font-display);
+    font-size: 2.1rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+  }
+
+  .download-option__price span {
+    margin-left: 0.2rem;
+    color: var(--color-muted);
+    font-family: var(--font-body);
+    font-size: 0.92rem;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
+  .download-option__points {
+    display: grid;
+    gap: 0.5rem;
+    margin: 1.1rem 0 1.5rem;
+    padding: 0;
+    list-style: none;
+    color: var(--color-body);
+    line-height: 1.55;
+  }
+
+  .download-option__points li {
+    position: relative;
+    padding-left: 1.3rem;
+  }
+
+  .download-option__points li::before {
+    content: "";
+    position: absolute;
+    top: 0.72em;
+    left: 0;
+    width: 0.7rem;
+    height: 1px;
+    background: var(--color-kicker);
+  }
+
+  .download-option__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.2rem;
+    margin-top: auto;
+  }
+
+  .download-option__signin {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--color-body);
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-underline-offset: 0.2em;
+  }
+
+  .download-option__signin:hover {
+    color: var(--color-heading);
+  }
+
+  .download-includes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.6rem 1.8rem;
+    margin: 1.8rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .download-includes h3 {
+    margin: 0;
+    color: var(--color-heading);
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+
+  .download-includes p {
+    margin: 0.4rem 0 0;
+    color: var(--color-body);
+    line-height: 1.6;
+  }
+
+  @media (max-width: 991.98px) {
+    .download-includes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .download-options {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 575.98px) {
+    .download-includes {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.1rem;
+    }
+  }
+</style>

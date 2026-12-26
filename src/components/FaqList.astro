@@ -1,0 +1,48 @@
+---
+/**
+ * FaqList.astro
+ *
+ * Visible question list in two flat columns, plus the matching FAQPage
+ * structured data. Use it once per page.
+ */
+export interface FaqItem {
+  question: string;
+  /** Plain text, also used in the structured data. */
+  answer: string;
+  /** The same text with inline links, for the visible list only. */
+  answerHtml?: string;
+}
+
+interface Props {
+  items: FaqItem[];
+}
+
+const { items } = Astro.props;
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: items.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer },
+  })),
+};
+---
+
+<dl class="faq-grid">
+  {
+    items.map((item) => (
+      <div class="faq-item">
+        <dt class="faq-item__question">{item.question}</dt>
+        {item.answerHtml ? (
+          <dd class="faq-item__answer" set:html={item.answerHtml} />
+        ) : (
+          <dd class="faq-item__answer">{item.answer}</dd>
+        )}
+      </div>
+    ))
+  }
+</dl>
+
+<script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />

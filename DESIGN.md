@@ -52,6 +52,12 @@ Every top-level page opens with the same recipe inside a `.shell`:
 The page-specific class may only add `max-width` (in `ch`) and margins.
 `page-hero__lead` owns color/size; override `max-width` per page if needed.
 
+### Sections below the page hero
+
+Wrap each following section in `.page-section`, with `.rule-top` for the hairline above it. It owns
+the vertical spacing and the scroll offset for links to the section. Question lists use
+`FaqList.astro`, which also writes the matching FAQPage structured data.
+
 ### Section header
 
 `.section-head` (title row + trailing action) with `.kicker`, `.section-title`,
@@ -112,8 +118,7 @@ series colors in a chart component.
 
 Desktop-first, Bootstrap-aligned. Use exactly:
 
-- `@media (max-width: 1199.98px)`: header only, the nav collapses to the menu button
-- `@media (max-width: 991.98px)`: below desktop
+- `@media (max-width: 991.98px)`: below desktop, the nav collapses to the menu button
 - `@media (max-width: 767.98px)`: below tablet
 - `@media (max-width: 575.98px)`: phones
 

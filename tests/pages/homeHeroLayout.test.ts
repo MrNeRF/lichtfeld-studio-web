@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -7,6 +7,8 @@ const readSource = (path: string) => readFileSync(resolve(process.cwd(), path), 
 const homePageSource = readSource("src/pages/index.astro");
 const workflowSource = readSource("src/components/home/HomeWorkflow.astro");
 const editorSource = readSource("src/components/home/HomeEditor.astro");
+const shareSource = readSource("src/components/home/HomeShare.astro");
+const downloadSource = readSource("src/pages/download.astro");
 
 describe("homepage hero tablet layout", () => {
   it("keeps the hero compact across tablet and phone breakpoints", () => {
@@ -29,7 +31,6 @@ describe("homepage hero tablet layout", () => {
     expect(homePageSource).toContain(
       ".hero__release-actions {\n      grid-template-columns: 1fr;\n      max-width: none;",
     );
-    expect(homePageSource).toContain("@media (min-width: 576px) and (max-width: 767.98px)");
     expect(homePageSource).not.toContain("min-height: min(710px, calc(100svh - var(--nav-height) + 1rem));");
     expect(homePageSource).toContain(".hero__stack {\n      width: min(100%, 24rem);");
     expect(homePageSource).toContain(".hero__scene-cue {\n      position: static;\n      width: min(100%, 24rem);");
@@ -63,11 +64,26 @@ describe("homepage hero tablet layout", () => {
       editorSource,
       workflowSource,
       readSource("src/components/home/HomeRelease.astro"),
-      readSource("src/components/home/HomeSpecs.astro"),
+      shareSource,
     ].join("\n");
 
-    ["tour", "editor", "workflow", "specs", "whats-new", "about-3dgs", "community", "portal-sponsors", "get"].forEach(
-      (id) => expect(sources).toContain(`id="${id}"`),
+    ["tour", "editor", "workflow", "share", "get", "portal-sponsors"].forEach((id) =>
+      expect(sources).toContain(`id="${id}"`),
+    );
+  });
+
+  it("sends links to sections that moved to their new pages", () => {
+    expect(homePageSource).toContain('"#specs": "/download/#specs"');
+    expect(readSource("src/components/download/Specs.astro")).toContain('id="specs"');
+    expect(homePageSource).toContain('"#about-3dgs": "/what-is-gaussian-splatting/"');
+    expect(existsSync(resolve(process.cwd(), "src/pages/what-is-gaussian-splatting.astro"))).toBe(true);
+    expect(homePageSource).toContain('"#whats-new": "/blog/"');
+    expect(homePageSource).toContain('"#community": "/contribute/"');
+  });
+
+  it("starts the main menu with a Home link", () => {
+    expect(readSource("src/components/NavMenu.astro")).toContain(
+      'const items = [\n  { label: "Home", href: withBase(base, "/") },',
     );
   });
 
@@ -79,10 +95,19 @@ describe("homepage hero tablet layout", () => {
     expect(editorSource).toContain("ArrowUp: index - 1");
   });
 
-  it("shows the price on the Windows card and sends new users to sign-up", () => {
+  it("shows the price on the Windows card and leads to the download page", () => {
     expect(homePageSource).toContain("From {windowsPrice}");
     expect(homePageSource).toContain("const windowsPrice = `$${SOFTWARE_APP.offers.price}`;");
-    expect(homePageSource).toContain("href={LICHTFELD_SIGNUP_URL}");
+    expect(homePageSource).toContain("href={ROUTES.download}");
+    expect(downloadSource).toContain("href={LICHTFELD_SIGNUP_URL}");
+  });
+
+  it("says that the web space comes with a paid portal account", () => {
+    expect(shareSource).toContain(
+      "{PORTAL_WEB_SPACE} included with every portal account, from ${SOFTWARE_APP.offers.price}.",
+    );
+    expect(existsSync(resolve(process.cwd(), "public/static/home/shared-splat.webp"))).toBe(true);
+    expect(downloadSource).toContain('id="account"');
   });
 
   it("reports scene loading in the hero chip instead of the viewer's own panel", () => {

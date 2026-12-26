@@ -37,6 +37,12 @@ export const LICHTFELD_PORTAL_URL = "https://portal.lichtfeld.io";
 /** Where new users pick a tier and create an account. Signed-in members are sent to their dashboard. */
 export const LICHTFELD_SIGNUP_URL = `${LICHTFELD_PORTAL_URL}/signup/`;
 
+/** Signed-in members manage and share their hosted splats here. */
+export const LICHTFELD_GALLERY_URL = `${LICHTFELD_PORTAL_URL}/gallery/`;
+
+/** Web space every portal account includes. Mirrors the portal's gallery quota; update both together. */
+export const PORTAL_WEB_SPACE = "300 MB";
+
 /** Public contact address, the same one the portal lists in its legal pages */
 export const CONTACT_EMAIL = "support@lichtfeld.io";
 
@@ -64,9 +70,6 @@ export const LATEST_RELEASE = {
 
 /** The editing tutorial series, in order. */
 export const EDITING_PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLHGFphDuz1bk";
-
-/** Optional iPhone capture app recommendation */
-export const GAUSSIAN_SPLATKING_APP_STORE_URL = "https://apps.apple.com/de/app/gaussian-splatking/id6759175085";
 
 /** Gold sponsor website */
 export const VOLINGA_URL = "https://www.volinga.ai/";

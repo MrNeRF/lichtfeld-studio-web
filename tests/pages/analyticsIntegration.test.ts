@@ -9,6 +9,8 @@ const homePageSource = readFileSync(resolve(process.cwd(), "src/pages/index.astr
 const contributePageSource = readFileSync(resolve(process.cwd(), "src/pages/contribute/index.astro"), "utf8");
 const showcasePageSource = readFileSync(resolve(process.cwd(), "src/pages/showcase.astro"), "utf8");
 const navMenuSource = readFileSync(resolve(process.cwd(), "src/components/NavMenu.astro"), "utf8");
+const footerSource = readFileSync(resolve(process.cwd(), "src/components/Footer.astro"), "utf8");
+const downloadPageSource = readFileSync(resolve(process.cwd(), "src/pages/download.astro"), "utf8");
 const pluginCardSource = readFileSync(resolve(process.cwd(), "src/components/plugins/PluginCard.astro"), "utf8");
 const analyticsSource = readFileSync(resolve(process.cwd(), "src/utils/analytics.ts"), "utf8");
 const analyticsTrackerSource = readFileSync(resolve(process.cwd(), "src/components/AnalyticsTracker.astro"), "utf8");
@@ -44,9 +46,11 @@ describe("analytics integration", () => {
   });
 
   it("tracks outbound ecosystem links without duplicating link constants", () => {
-    expect(navMenuSource).toContain('data-analytics-outbound="lichtfeld_portal"');
-    expect(navMenuSource).toContain('data-analytics-outbound="discord"');
-    expect(navMenuSource).toContain('data-analytics-outbound="github_repo"');
+    expect(navMenuSource).toContain('data-analytics-prop-target="download"');
+    expect(downloadPageSource).toContain('data-analytics-outbound="lichtfeld_portal"');
+    expect(footerSource).toContain("data-analytics-outbound={link.outbound}");
+    expect(footerSource).toContain('outbound: "discord"');
+    expect(footerSource).toContain('outbound: "github_repo"');
     expect(pluginCardSource).toContain('data-analytics-outbound="plugin_repository"');
     expect(pluginCardSource).toContain("data-analytics-prop-plugin-id={plugin.id}");
   });

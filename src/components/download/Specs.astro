@@ -1,0 +1,226 @@
+---
+/**
+ * Specs.astro
+ *
+ * What people check before downloading: whether their graphics card works, the
+ * rest of the system and the file formats. Keep it in step with the project
+ * wiki and the portal's sign-up page.
+ */
+import { GITHUB_WIKI_URL } from "@/constants/project";
+import { ANALYTICS_EVENTS } from "@/utils/analytics";
+
+const cards = [
+  { name: "NVIDIA RTX 20, 30, 40 and 50 series", windows: true, source: true },
+  { name: "NVIDIA GTX 16 series", windows: false, source: true },
+  { name: "NVIDIA GTX 10 series and older", windows: false, source: false },
+  { name: "AMD, Intel and Apple graphics", windows: false, source: false },
+];
+
+const facts = [
+  { label: "Graphics memory", value: "8 GB+", note: "Recommended. Larger scenes need more." },
+  {
+    label: "System",
+    value: "Windows, Linux",
+    note: "With NVIDIA driver 570 or newer. On Linux you build from source.",
+  },
+  {
+    label: "Training data",
+    value: "Video, COLMAP",
+    note: "Normal, fisheye and 360° video, COLMAP and OPF datasets, Tersus LiDAR captures.",
+  },
+];
+
+const sharedFormats = ["PLY", "SOG", "SSOG", "SPZ", "GLB", "RAD", "USD", "USDZ", "ASOG", "TRiGS"];
+const formatRows = [
+  { label: "Opens", items: [...sharedFormats, "LCC2"] },
+  { label: "Exports", items: [...sharedFormats, "HTML viewer", "COLMAP sparse", "Voxel .schem"] },
+];
+---
+
+<section id="specs" class="page-section rule-top" aria-labelledby="specs-heading">
+  <div class="section-head">
+    <h2 id="specs-heading" class="section-title">Will it run on your computer?</h2>
+    <a
+      class="section-link"
+      href={`${GITHUB_WIKI_URL}#requirements`}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+      data-analytics-prop-placement="download_specs"
+      data-analytics-prop-target="wiki_requirements"
+    >
+      All requirements
+    </a>
+  </div>
+
+  <table class="specs__cards">
+    <thead>
+      <tr>
+        <th scope="col">Graphics card</th>
+        <th scope="col">Windows build</th>
+        <th scope="col">From source</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        cards.map((card) => (
+          <tr>
+            <th scope="row">{card.name}</th>
+            {[card.windows, card.source].map((works) => (
+              <td class:list={[{ "specs__cards-no": !works }]}>{works ? "Works" : "No"}</td>
+            ))}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+
+  <dl class="specs__facts">
+    {
+      facts.map((fact) => (
+        <div class="specs__fact">
+          <dt>{fact.label}</dt>
+          <dd class="specs__value">{fact.value}</dd>
+          <dd class="specs__note">{fact.note}</dd>
+        </div>
+      ))
+    }
+  </dl>
+
+  {
+    formatRows.map((row) => (
+      <div class="specs__formats">
+        <h3 class="specs__formats-label">{row.label}</h3>
+        <ul>
+          {row.items.map((format) => (
+            <li>{format}</li>
+          ))}
+        </ul>
+      </div>
+    ))
+  }
+</section>
+
+<style>
+  .specs__cards {
+    width: 100%;
+    margin-top: 1.8rem;
+    border-collapse: collapse;
+    line-height: 1.5;
+  }
+
+  .specs__cards th,
+  .specs__cards td {
+    padding: 0.85rem 1rem 0.85rem 0;
+    border-bottom: 1px solid var(--color-border-subtle);
+    text-align: left;
+    vertical-align: baseline;
+  }
+
+  .specs__cards thead th {
+    color: var(--color-muted);
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+
+  .specs__cards tbody th {
+    color: var(--color-heading);
+    font-weight: 700;
+  }
+
+  .specs__cards td {
+    width: 22%;
+    color: var(--color-heading);
+    font-weight: 700;
+  }
+
+  .specs__cards .specs__cards-no {
+    color: var(--color-muted);
+    font-weight: 500;
+  }
+
+  .specs__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.8rem;
+    margin: 2.2rem 0 2.6rem;
+  }
+
+  .specs__fact dt {
+    color: var(--color-muted);
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+
+  .specs__value {
+    margin: 0.5rem 0 0;
+    color: var(--color-heading);
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+  }
+
+  .specs__note {
+    margin: 0.6rem 0 0;
+    color: var(--color-body);
+    font-size: 0.95rem;
+    line-height: 1.55;
+  }
+
+  .specs__formats {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    align-items: baseline;
+    padding-block: 1.05rem;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .specs__formats-label {
+    margin: 0;
+    color: var(--color-muted);
+    font-family: var(--font-body);
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+
+  .specs__formats ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem clamp(1.1rem, 1.9vw, 1.5rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-heading);
+    font-family: var(--font-display);
+    font-size: clamp(0.95rem, 1.25vw, 1.05rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  @media (max-width: 767.98px) {
+    .specs__facts {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.4rem;
+    }
+  }
+
+  @media (max-width: 575.98px) {
+    .specs__cards th,
+    .specs__cards td {
+      padding-right: 0.7rem;
+      font-size: 0.95rem;
+    }
+
+    .specs__cards thead th {
+      font-size: 0.85rem;
+    }
+
+    .specs__formats {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.5rem;
+    }
+  }
+</style>

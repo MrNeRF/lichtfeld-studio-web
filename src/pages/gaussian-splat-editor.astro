@@ -10,10 +10,12 @@ import Layout from "@/layouts/Layout.astro";
 import Screenshot from "@/components/Screenshot.astro";
 import VideoFacade from "@/components/VideoFacade.astro";
 import { ANALYTICS_EVENTS } from "@/utils/analytics";
+import { withBase } from "@/utils/navigation";
 import { SELECTION_TOOLS } from "@/constants/editor-tools";
-import { EDITING_PLAYLIST_URL, GITHUB_REPO_URL, LICHTFELD_PORTAL_URL, LICHTFELD_SIGNUP_URL } from "@/constants/project";
+import { EDITING_PLAYLIST_URL, GITHUB_REPO_URL, LICHTFELD_PORTAL_URL } from "@/constants/project";
 
 const base = import.meta.env.BASE_URL;
+const downloadHref = withBase(base, "/download/");
 const siteUrl = new URL(base, Astro.site).href;
 const shot = (name: string) => `static/editor/${name}`;
 
@@ -338,11 +340,10 @@ const tutorialSchema = {
           <div class="editor-hero__actions">
             <a
               class="action-btn action-btn--primary"
-              href={LICHTFELD_SIGNUP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-analytics-outbound="lichtfeld_portal"
-              data-analytics-placement="editor_hero"
+              href={downloadHref}
+              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+              data-analytics-prop-placement="editor_hero"
+              data-analytics-prop-target="download"
             >
               Get the app
             </a>
@@ -729,11 +730,10 @@ const tutorialSchema = {
         <div class="editor-cta__actions">
           <a
             class="action-btn action-btn--primary"
-            href={LICHTFELD_SIGNUP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-analytics-outbound="lichtfeld_portal"
-            data-analytics-placement="editor_footer_cta"
+            href={downloadHref}
+            data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+            data-analytics-prop-placement="editor_footer_cta"
+            data-analytics-prop-target="download"
           >
             Get the app
           </a>

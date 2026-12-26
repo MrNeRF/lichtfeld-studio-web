@@ -13,9 +13,11 @@ Training starts from normal, fisheye or 360° video, COLMAP or OPF datasets, or 
 
 ## Product
 
-- [Home](https://lichtfeld.io/): overview, workflow and FAQ
+- [Home](https://lichtfeld.io/): overview and workflow
+- [What is 3D Gaussian Splatting](https://lichtfeld.io/what-is-gaussian-splatting/): introduction and common questions
 - [What is new in v0.5.5](https://lichtfeld.io/blog/release-lichtfeld-studio-v0-5-5/): release post with video
-- [Download](https://portal.lichtfeld.io/): prebuilt Windows builds and the online gallery
+- [Download](https://lichtfeld.io/download/): prebuilt Windows build from $30 one-time or free source build, supported graphics cards, file formats
+- [Portal](https://portal.lichtfeld.io/): accounts with the prebuilt Windows builds and 300 MB of web space for sharing splats by link (beta)
 - [Source code](https://github.com/MrNeRF/LichtFeld-Studio): C++23 and CUDA, GPLv3
 - [Gallery](https://lichtfeld.io/showcase/): scenes made with LichtFeld Studio
 

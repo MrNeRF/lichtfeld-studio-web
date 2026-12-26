@@ -9,8 +9,7 @@
 import { getCollection } from "astro:content";
 import { Code } from "astro:components";
 import SectionKicker from "@/components/home/SectionKicker.astro";
-import splatKingLogo from "@/assets/gaussian-splatking-logo.jpg";
-import { GAUSSIAN_SPLATKING_APP_STORE_URL, GITHUB_WIKI_URL } from "@/constants/project";
+import { GITHUB_WIKI_URL } from "@/constants/project";
 import { ANALYTICS_EVENTS } from "@/utils/analytics";
 
 interface Props {
@@ -128,26 +127,6 @@ scene.notify_changed()`;
         </figcaption>
       </figure>
     </article>
-
-    <aside class="home-workflow__capture" aria-labelledby="capture-tip-heading">
-      <img src={splatKingLogo.src} alt="" width="56" height="56" loading="lazy" decoding="async" />
-      <div>
-        <h3 id="capture-tip-heading">Capturing on iPhone?</h3>
-        <p>Gaussian SplatKing records 4K footage, sensor data and optional LiDAR depth, ready for reconstruction.</p>
-      </div>
-      <a
-        class="section-link"
-        href={GAUSSIAN_SPLATKING_APP_STORE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="View Gaussian SplatKing on the App Store"
-        data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
-        data-analytics-prop-placement="home_capture_tip"
-        data-analytics-prop-target="gaussian_splatking_app_store"
-      >
-        View on the App Store
-      </a>
-    </aside>
   </div>
 </section>
 
@@ -196,7 +175,7 @@ scene.notify_changed()`;
   }
 
   .home-workflow .container {
-    padding-block: clamp(3rem, 6vw, 5rem) clamp(1.5rem, 3vw, 2.5rem);
+    padding-block: clamp(3rem, 6vw, 5rem) clamp(1rem, 2vw, 1.5rem);
   }
 
   .home-workflow__title {
@@ -323,35 +302,6 @@ scene.notify_changed()`;
     line-height: 1.5;
   }
 
-  .home-workflow__capture {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 1rem 1.2rem;
-    align-items: center;
-    margin-top: clamp(2.5rem, 5vw, 4rem);
-    padding-block: 1.3rem;
-    border-top: 1px solid var(--color-border-subtle);
-  }
-
-  .home-workflow__capture img {
-    width: 3rem;
-    height: 3rem;
-    border-radius: 0.8rem;
-  }
-
-  .home-workflow__capture h3 {
-    margin: 0;
-    color: var(--color-heading);
-    font-size: 1.05rem;
-    line-height: 1.35;
-  }
-
-  .home-workflow__capture p {
-    margin: 0.15rem 0 0;
-    color: var(--color-body);
-    line-height: 1.55;
-  }
-
   /* Below desktop each visual and its copy take the full width */
   @media (max-width: 991.98px) {
     .home-workflow__row,
@@ -363,16 +313,6 @@ scene.notify_changed()`;
   @media (max-width: 575.98px) {
     .home-workflow__command {
       font-size: 0.74rem;
-    }
-
-    .home-workflow__capture {
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: start;
-    }
-
-    .home-workflow__capture .section-link {
-      grid-column: 2;
-      justify-self: start;
     }
   }
 </style>

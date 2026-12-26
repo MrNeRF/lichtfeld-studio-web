@@ -1,0 +1,185 @@
+---
+/**
+ * HomeShare.astro
+ *
+ * Homepage section for the web space that comes with a portal account: a real
+ * share page on one side, what an owner can do with it on the other.
+ */
+import SectionKicker from "@/components/home/SectionKicker.astro";
+import { SOFTWARE_APP } from "@/config/site.config";
+import { LICHTFELD_GALLERY_URL, PORTAL_WEB_SPACE } from "@/constants/project";
+import { ANALYTICS_EVENTS } from "@/utils/analytics";
+
+interface Props {
+  /** Base-aware URL of the download page, with a trailing slash. */
+  downloadHref: string;
+}
+
+const { downloadHref } = Astro.props;
+const base = import.meta.env.BASE_URL;
+
+const facts = [
+  { title: "Publish from the app", text: "Use File > Publish to Gallery, or upload a file in the browser." },
+  { title: "You decide who sees it", text: "Scenes stay private until you create a link. Links can expire." },
+  { title: "Put it on your own site", text: "Every link has an embed code for a page or a portfolio." },
+];
+---
+
+<section id="share" class="home-share" aria-labelledby="share-heading">
+  <div class="container content-frame px-4">
+    <header class="section-intro">
+      <div>
+        <SectionKicker label="Sharing" anchor="share" anchorLabel="Link to sharing section" />
+        <h2 id="share-heading" class="section-title section-title--display">Free web space for your splats</h2>
+      </div>
+      <p class="section-intro__lead">
+        Send a link instead of a file. Your splat opens in the browser, on a computer or a phone, with nothing to
+        install and no account needed to look at it.
+      </p>
+    </header>
+
+    <div class="home-share__row">
+      <figure class="home-share__visual">
+        <img
+          src={`${base}static/home/shared-splat.webp`}
+          alt="A shared splat of a cactus greenhouse, open in a browser with orbit and zoom controls"
+          width="1600"
+          height="1000"
+          loading="lazy"
+          decoding="async"
+        />
+        <figcaption>One million splats, 13 MB. Capture by Simon Bethke, CC BY-SA 4.0.</figcaption>
+      </figure>
+
+      <div class="home-share__copy">
+        <dl class="home-share__facts">
+          {
+            facts.map((fact) => (
+              <div>
+                <dt>{fact.title}</dt>
+                <dd>{fact.text}</dd>
+              </div>
+            ))
+          }
+        </dl>
+        <p class="home-share__included">
+          {PORTAL_WEB_SPACE} included with every portal account, from ${SOFTWARE_APP.offers.price}. In beta.
+        </p>
+        <div class="home-share__actions">
+          <a
+            class="section-link"
+            href={`${downloadHref}#account`}
+            data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+            data-analytics-prop-placement="home_share"
+            data-analytics-prop-target="download_account"
+          >
+            See what's included
+          </a>
+          <a
+            class="home-share__open"
+            href={LICHTFELD_GALLERY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-analytics-outbound="lichtfeld_portal"
+            data-analytics-placement="home_share"
+          >
+            Open my scenes
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .home-share {
+    scroll-margin-top: var(--nav-height);
+  }
+
+  .home-share .container {
+    padding-block: clamp(3rem, 6vw, 5rem);
+  }
+
+  .home-share__row {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    gap: 1.6rem clamp(2rem, 4.5vw, 3.6rem);
+    align-items: center;
+    margin-top: clamp(1.8rem, 3.4vw, 2.6rem);
+  }
+
+  .home-share__visual {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .home-share__visual img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--rounded-xl);
+  }
+
+  .home-share__visual figcaption {
+    margin-top: 0.7rem;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+  }
+
+  .home-share__facts {
+    display: grid;
+    gap: 1.1rem;
+    margin: 0;
+  }
+
+  .home-share__facts dt {
+    color: var(--color-heading);
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .home-share__facts dd {
+    margin: 0.3rem 0 0;
+    color: var(--color-body);
+    line-height: 1.6;
+  }
+
+  .home-share__included {
+    margin: 1.4rem 0 0;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--color-border-subtle);
+    color: var(--color-body);
+    line-height: 1.6;
+  }
+
+  .home-share__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.4rem;
+    margin-top: 1.1rem;
+  }
+
+  .home-share__open {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--color-body);
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-underline-offset: 0.2em;
+  }
+
+  .home-share__open:hover {
+    color: var(--color-heading);
+  }
+
+  @media (max-width: 991.98px) {
+    .home-share__row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

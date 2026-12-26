@@ -1,0 +1,227 @@
+---
+/**
+ * what-is-gaussian-splatting.astro
+ *
+ * Plain-language introduction to 3D Gaussian Splatting for people who arrive
+ * from a search: what it is, how a scene is made, common questions.
+ */
+import Layout from "@/layouts/Layout.astro";
+import FaqList, { type FaqItem } from "@/components/FaqList.astro";
+import { ANALYTICS_EVENTS } from "@/utils/analytics";
+import { withBase } from "@/utils/navigation";
+
+const base = import.meta.env.BASE_URL;
+const ROUTES = {
+  download: withBase(base, "/download/"),
+  editor: withBase(base, "/gaussian-splat-editor/"),
+  showcase: withBase(base, "/showcase/"),
+} as const;
+
+const seoTitle = "What is 3D Gaussian Splatting (3DGS)?";
+const seoDescription =
+  "3D Gaussian Splatting turns photos and video into photorealistic 3D scenes that render in real time. How it works, how it differs from meshes and NeRF, and how to make your own splat.";
+
+const steps = [
+  {
+    title: "Capture",
+    text: "Film or photograph the place or object from many sides, with a camera, a drone or a phone.",
+  },
+  {
+    title: "Track",
+    text: "Software works out where the camera stood for every picture and builds a first point cloud.",
+  },
+  { title: "Train", text: "Millions of splats are adjusted until the scene looks like the pictures from every angle." },
+  { title: "Edit and share", text: "Remove what you don't want, then export the scene or share it as a link." },
+];
+
+const faqItems: FaqItem[] = [
+  {
+    question: "How is it different from a mesh or a NeRF?",
+    answer:
+      "A mesh describes surfaces with triangles and a NeRF stores the scene in a neural network. A Gaussian Splat scene is a collection of 3D Gaussians that a graphics card can draw directly, which makes it a fast alternative to NeRF.",
+  },
+  {
+    question: "What is it used for?",
+    answer:
+      "Scanning real places and objects, drone and aerial capture, virtual production and interactive visualization. It works well wherever a scene should look like a photo but stay free to move around in.",
+  },
+  {
+    question: "Can I turn a video into a Gaussian Splat?",
+    answer:
+      "Yes. Drop a video into LichtFeld Studio and it tracks the camera, builds the point cloud live in the viewport and hands both to training. It reads normal, fisheye and 360° video, including Insta360 and DJI recordings, and can export the result as a COLMAP dataset. Existing COLMAP datasets open directly.",
+  },
+  {
+    question: "Does it work with LiDAR and moving scenes?",
+    answer:
+      "Yes, since v0.5.5. Tersus MVP-S1 captures import directly, and a LiDAR training profile uses the measured geometry. Synchronized multi-camera captures train into animated 4D splats that you can play back, select and clean like any other splat.",
+  },
+  {
+    question: "Can I edit a Gaussian Splat?",
+    answer:
+      "Yes. LichtFeld Studio is a full Gaussian Splat editor: brush, rectangle, polygon, lasso, ring, color, box and sphere selection, histogram and depth selection for floaters, box, sphere and polygon crops, three-point alignment, transforms and groups. Python plugins and MCP endpoints automate the same operations.",
+    answerHtml: `Yes. LichtFeld Studio is a full <a href="${ROUTES.editor}">Gaussian Splat editor</a>: brush, rectangle, polygon, lasso, ring, color, box and sphere selection, histogram and depth selection for floaters, box, sphere and polygon crops, three-point alignment, transforms and groups. Python plugins and MCP endpoints automate the same operations.`,
+  },
+  {
+    question: "How do I delete splats or remove floaters?",
+    answer:
+      "Open the splat with File > Import, paint over the unwanted splats with the brush selection and press Delete. For floaters, the ring selection and the histogram select large, transparent Gaussians, and the depth box limits a selection to a depth range. Ctrl+Z undoes every step.",
+    answerHtml: `Open the splat with File &gt; Import, paint over the unwanted splats with the brush selection and press Delete. For floaters, the ring selection and the histogram select large, transparent Gaussians, and the depth box limits a selection to a depth range. Ctrl+Z undoes every step. The <a href="${ROUTES.editor}#delete-splats">editor guide</a> walks through it with screenshots.`,
+  },
+];
+---
+
+<Layout title={seoTitle} description={seoDescription}>
+  <article class="explainer">
+    <div class="container content-frame px-4">
+      <header class="shell shell--spacious explainer__hero">
+        <div>
+          <p class="kicker">Introduction</p>
+          <h1 class="page-hero__title">What is 3D Gaussian Splatting?</h1>
+        </div>
+        <div class="explainer__copy">
+          <p class="page-hero__lead">
+            3D Gaussian Splatting (3DGS) turns ordinary photos and video into photorealistic 3D scenes that render in
+            real time.
+          </p>
+          <p>
+            Instead of meshes or NeRF-style neural networks, a scene is built from millions of soft, colored 3D
+            Gaussians, called splats. A graphics card can draw them fast enough to move through the scene freely.
+          </p>
+          <div class="explainer__actions">
+            <a
+              class="action-btn action-btn--primary"
+              href={ROUTES.showcase}
+              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+              data-analytics-prop-placement="explainer_hero"
+              data-analytics-prop-target="showcase"
+            >
+              Look around a scene
+            </a>
+            <a
+              class="action-btn action-btn--secondary"
+              href={ROUTES.download}
+              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+              data-analytics-prop-placement="explainer_hero"
+              data-analytics-prop-target="download"
+            >
+              Make your own
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <figure class="explainer__visual">
+        <img
+          src={`${base}videos/meihogen-homepage-poster.jpg`}
+          alt="LichtFeld Studio training a scene of an old log cabin at the edge of a forest"
+          width="960"
+          height="540"
+          decoding="async"
+        />
+        <figcaption>A scene with five million splats during training in LichtFeld Studio.</figcaption>
+      </figure>
+
+      <section class="page-section" aria-labelledby="steps-heading">
+        <h2 id="steps-heading" class="section-title">How a scene is made</h2>
+        <ol class="explainer__steps">
+          {
+            steps.map((step) => (
+              <li>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </li>
+            ))
+          }
+        </ol>
+      </section>
+
+      <section class="page-section rule-top" aria-labelledby="questions-heading">
+        <h2 id="questions-heading" class="section-title">Common questions</h2>
+        <FaqList items={faqItems} />
+      </section>
+    </div>
+  </article>
+</Layout>
+
+<style>
+  .explainer {
+    padding-block: clamp(1rem, 2.5vw, 2rem) clamp(1.5rem, 4vw, 3rem);
+  }
+
+  .explainer__hero {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 1.4rem 2.5rem;
+    align-items: end;
+  }
+
+  .explainer__copy > p:not(.page-hero__lead) {
+    margin: 0.9rem 0 0;
+    color: var(--color-body);
+    line-height: 1.7;
+  }
+
+  .explainer__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+    margin-top: 1.4rem;
+  }
+
+  .explainer__visual {
+    margin: 0.6rem 0 clamp(1rem, 2vw, 1.6rem);
+  }
+
+  .explainer__visual img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--rounded-xl);
+  }
+
+  .explainer__visual figcaption {
+    margin-top: 0.7rem;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+  }
+
+  .explainer__steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.6rem 1.8rem;
+    margin: 1.8rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .explainer__steps h3 {
+    margin: 0;
+    color: var(--color-heading);
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+
+  .explainer__steps p {
+    margin: 0.4rem 0 0;
+    color: var(--color-body);
+    line-height: 1.6;
+  }
+
+  @media (max-width: 991.98px) {
+    .explainer__hero {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .explainer__steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 575.98px) {
+    .explainer__steps {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.1rem;
+    }
+  }
+</style>

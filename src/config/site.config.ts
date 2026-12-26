@@ -229,6 +229,8 @@ export const EXTERNAL_ORIGINS = {
  */
 export const NAVIGATION = {
   "/": "Home",
+  "/download/": "Download",
+  "/what-is-gaussian-splatting/": "What is 3D Gaussian Splatting?",
   "/blog/": "Blog",
   "/showcase/": "Gallery",
   "/gaussian-splat-editor/": "Gaussian Splat Editor",

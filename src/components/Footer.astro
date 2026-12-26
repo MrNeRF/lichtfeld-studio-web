@@ -8,13 +8,7 @@
 import lichtFeldLogo from "../assets/lichtfeld-logo.svg";
 import lichtFeldLogoWhite from "../assets/lichtfeld-logo-white.svg";
 import { withBase } from "@/utils/navigation";
-import {
-  GITHUB_REPO_URL,
-  DISCORD_URL,
-  LICHTFELD_PORTAL_URL,
-  LICHTFELD_SIGNUP_URL,
-  YOUTUBE_CHANNEL_URL,
-} from "@/constants/project";
+import { GITHUB_REPO_URL, DISCORD_URL, LICHTFELD_PORTAL_URL, YOUTUBE_CHANNEL_URL } from "@/constants/project";
 
 const base = import.meta.env.BASE_URL;
 const launchYear = 2025;
@@ -22,36 +16,40 @@ const currentYear = new Date().getFullYear();
 const copyrightLabel =
   currentYear > launchYear ? `© ${launchYear}-${currentYear} LichtFeld` : `© ${launchYear} LichtFeld`;
 
+/** Outbound links carry the name the analytics tracker reports them under. */
+type FooterLink = { label: string; href: string; outbound?: string };
+
 /** Grouped footer navigation. Internal links use base-aware paths. */
-const columns = [
+const columns: Array<{ heading: string; links: FooterLink[] }> = [
   {
     heading: "Product",
     links: [
-      { label: "Get the app", href: LICHTFELD_SIGNUP_URL, external: true },
-      { label: "Member sign-in", href: LICHTFELD_PORTAL_URL, external: true },
-      { label: "Splat editor", href: withBase(base, "/gaussian-splat-editor") },
-      { label: "Gallery", href: withBase(base, "/showcase") },
+      { label: "Get the app", href: withBase(base, "/download/") },
+      { label: "Splat editor", href: withBase(base, "/gaussian-splat-editor/") },
+      { label: "Gallery", href: withBase(base, "/showcase/") },
+      { label: "Member sign-in", href: LICHTFELD_PORTAL_URL, outbound: "lichtfeld_portal" },
     ],
   },
   {
     heading: "Resources",
     links: [
-      { label: "Docs", href: withBase(base, "/docs") },
-      { label: "Plugins", href: withBase(base, "/plugins") },
-      { label: "Blog", href: withBase(base, "/blog") },
+      { label: "What is 3DGS?", href: withBase(base, "/what-is-gaussian-splatting/") },
+      { label: "Docs", href: withBase(base, "/docs/") },
+      { label: "Plugins", href: withBase(base, "/plugins/") },
+      { label: "Blog", href: withBase(base, "/blog/") },
     ],
   },
   {
     heading: "Community",
     links: [
-      { label: "Contribute", href: withBase(base, "/contribute") },
-      { label: "Bounties", href: withBase(base, "/bounty") },
-      { label: "GitHub", href: GITHUB_REPO_URL, external: true },
-      { label: "Discord", href: DISCORD_URL, external: true },
-      { label: "YouTube", href: YOUTUBE_CHANNEL_URL, external: true },
+      { label: "Contribute", href: withBase(base, "/contribute/") },
+      { label: "Bounties", href: withBase(base, "/bounty/") },
+      { label: "GitHub", href: GITHUB_REPO_URL, outbound: "github_repo" },
+      { label: "Discord", href: DISCORD_URL, outbound: "discord" },
+      { label: "YouTube", href: YOUTUBE_CHANNEL_URL, outbound: "youtube_channel" },
     ],
   },
-] as const;
+];
 ---
 
 <div class="container content-frame px-4">
@@ -81,7 +79,10 @@ const columns = [
                   <li>
                     <a
                       href={link.href}
-                      {...("external" in link && link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                      target={link.outbound ? "_blank" : undefined}
+                      rel={link.outbound ? "noopener noreferrer" : undefined}
+                      data-analytics-outbound={link.outbound}
+                      data-analytics-placement={link.outbound ? "footer" : undefined}
                     >
                       {link.label}
                     </a>

@@ -1139,6 +1139,12 @@ section.py-5 > .container {
   padding-block: clamp(1rem, 2vw, 1.35rem);
 }
 
+/* A section below a page header, separated by whitespace and usually .rule-top */
+.page-section {
+  padding-block: clamp(2.25rem, 4.5vw, 3.5rem);
+  scroll-margin-top: var(--nav-height);
+}
+
 /* Hairline separator for flat sections; apply to the element that starts a new block */
 .rule-top {
   border-top: 1px solid var(--color-border-subtle);

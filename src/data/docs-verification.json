@@ -1,0 +1,23 @@
+{
+  "version": "0.5.5",
+  "tier1": {
+    "status": "pass",
+    "checkedAt": "2026-12-26T11:56:47.257Z",
+    "pages": 13,
+    "backedSnippets": 40,
+    "inlineValidated": 56,
+    "nonRunnable": 11,
+    "linksChecked": 83,
+    "errors": 0
+  },
+  "tier2": {
+    "status": "pass",
+    "checkedAt": "2026-12-26T11:56:58.579493Z",
+    "runtime": "LichtFeld Studio v0.5.6-dev-10-gedd41717dc-dirty (edd41717dc)",
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "passed": 20,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 10997
+  }
+}

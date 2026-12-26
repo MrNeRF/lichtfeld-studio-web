@@ -1,0 +1,16 @@
+{
+  "pythonVersion": "3.12",
+  "pythonPlatform": "Linux",
+  "typeCheckingMode": "basic",
+  "stubPath": "./v0.5.5/stubs",
+  "extraPaths": [
+    "./v0.5.5/stubs"
+  ],
+  "reportMissingImports": "error",
+  "reportMissingTypeStubs": "none",
+  "reportMissingModuleSource": "none",
+  "reportAttributeAccessIssue": "error",
+  "reportCallIssue": "error",
+  "reportArgumentType": "error",
+  "reportGeneralTypeIssues": "error"
+}

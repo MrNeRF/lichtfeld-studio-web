@@ -1,214 +1,377 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import { getCollection } from "astro:content";
+import { DOCS_SECTIONS, DOCS_VERSION, type BreadcrumbItem } from "@/config/site.config";
 import { withBase } from "@/utils/navigation";
 import { GITHUB_REPO_URL, DISCORD_URL } from "@/constants/project";
+import syncMeta from "@/data/docs-sync-meta.json";
+import verification from "@/data/docs-verification.json";
+import "@/styles/docs.css";
 
 const base = import.meta.env.BASE_URL;
-const normalize = (p: string) => (p.endsWith("/") ? p.slice(0, -1) : p);
-const cleanBase = normalize(base);
+const allDocs = await getCollection("docs");
 
-const allDocs = (await getCollection("docs")).sort((a, b) => a.data.order - b.data.order);
+const renderedDocs = await Promise.all(
+  allDocs.map(async (entry) => {
+    const { headings } = await entry.render();
+    const topHeadings = headings.filter((h) => h.depth === 2).slice(0, 4);
+    const searchableHeadings = headings
+      .filter((h) => h.depth === 2 || h.depth === 3)
+      .map((h) => ({ text: h.text, slug: h.slug }));
+    return { entry, topHeadings, searchableHeadings };
+  }),
+);
 
-/**
- * Surface each guide's top-level (`##`) section headings as a mini table of
- * contents so the landing page previews what's inside instead of just linking out.
- */
-const docCards = allDocs.map((entry) => {
-  const headings = (entry.body.match(/^##\s+(.+)$/gm) ?? [])
-    .map((line) => line.replace(/^##\s+/, "").replace(/[#*`]/g, "").trim())
-    .filter(Boolean)
-    .slice(0, 5);
-  return { entry, headings };
-});
+const bySlug = new Map(renderedDocs.map((item) => [item.entry.slug, item]));
 
-const pluginsHref = withBase(base, "/plugins");
+const sectionGroups = [...DOCS_SECTIONS]
+  .sort((a, b) => a.order - b.order)
+  .map((section) => ({
+    ...section,
+    docs: renderedDocs
+      .filter(({ entry }) => entry.data.section === section.id)
+      .sort((a, b) => a.entry.data.order - b.entry.data.order || a.entry.data.title.localeCompare(b.entry.data.title)),
+  }))
+  .filter((group) => group.docs.length > 0);
 
-const seoTitle = "Plugin Development Docs";
+const orderedAll = sectionGroups.flatMap((group) => group.docs);
+const startSlug = bySlug.has("getting-started") ? "getting-started" : (orderedAll[0]?.entry.slug ?? "guide");
+const refSlug = bySlug.has("reference/cli") ? "reference/cli" : (bySlug.has("api-reference") ? "api-reference" : startSlug);
+
+const startHref = withBase(base, `/docs/${startSlug}/`);
+const refHref = withBase(base, `/docs/${refSlug}/`);
+const pluginsHref = withBase(base, "/plugins/");
+const editorHref = withBase(base, "/gaussian-splat-editor/");
+
+const searchIndex = sectionGroups.flatMap((group) =>
+  group.docs.map(({ entry, searchableHeadings }) => ({
+    slug: entry.slug,
+    href: withBase(base, `/docs/${entry.slug}/`),
+    title: entry.data.title,
+    description: entry.data.summary ?? entry.data.description,
+    sectionTitle: group.title,
+    badge: entry.data.badge ?? "",
+    headings: searchableHeadings,
+  })),
+);
+
+const docsVersion = syncMeta.version || DOCS_VERSION;
+const tier1Passed = verification.tier1.status === "pass";
+const tier2Passed = verification.tier2.status === "pass";
+const totalCheckedBlocks = verification.tier1.backedSnippets + verification.tier1.inlineValidated;
+
+const breadcrumbs: BreadcrumbItem[] = [
+  { name: "Home", url: withBase(base, "/") },
+  { name: "Docs", url: withBase(base, "/docs/") },
+];
+
+const seoTitle = `Documentation (v${docsVersion})`;
 const seoDescription =
-  "Documentation for building LichtFeld Studio plugins: panels, operators, tools, signals, and the full Python API reference.";
+  `Complete executable documentation for LichtFeld Studio ${docsVersion}: installation, GPU SLAM capture, 3DGS & 4DGS training, editing, CLI, MCP automation, Python scripting, and plugins.`;
 ---
 
-<Layout title={seoTitle} description={seoDescription}>
+<Layout title={seoTitle} description={seoDescription} breadcrumbs={breadcrumbs}>
   <section class="docs-index-page">
     <div class="container content-frame px-4 py-5">
-      <div class="shell docs-hero">
-        <p class="kicker">Documentation</p>
-        <h1 class="page-hero__title docs-hero__title">Plugin development docs</h1>
-        <p class="page-hero__lead docs-hero__lead">
-          Everything you need to extend LichtFeld Studio with Python plugins: panels, operators, tools, signals, and
-          full API reference.
-        </p>
-
-        <div class="docs-cards">
-          {
-            docCards.map(({ entry, headings }) => (
-              <a href={`${cleanBase}/docs/${entry.slug}`} class="docs-card">
-                <span class="docs-card__title">{entry.data.title}</span>
-                <span class="docs-card__desc">{entry.data.description}</span>
-                {headings.length > 0 && (
-                  <ul class="docs-card__topics">
-                    {headings.map((heading) => (
-                      <li>{heading}</li>
-                    ))}
-                  </ul>
-                )}
-                <span class="docs-card__cta">Open guide →</span>
-              </a>
-            ))
-          }
+      <header class="shell shell--spacious">
+        <div class="docs-hub-hero__badges">
+          <p class="kicker">Documentation</p>
+          <span class="pill pill--primary">v{docsVersion}</span>
+          {tier2Passed ? (
+            <span class="pill pill--success">Executable · GPU-tested</span>
+          ) : tier1Passed ? (
+            <span class="pill pill--success">Statically verified</span>
+          ) : (
+            <span class="pill pill--neutral">Executable docs</span>
+          )}
         </div>
 
-        <div class="docs-help">
-          <p class="docs-help__label">Looking for something else?</p>
-          <div class="docs-help__links">
-            <a href={pluginsHref}>Browse the plugin registry →</a>
-            <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">Source &amp; examples on GitHub →</a>
-            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Ask in the Discord →</a>
+        <h1 class="page-hero__title docs-hub-hero__title">LichtFeld Studio documentation</h1>
+        <p class="page-hero__lead docs-hub-hero__lead">
+          Guides, workflows, and reference for LichtFeld Studio {docsVersion} — from installation, native GPU SLAM, and
+          3DGS / 4DGS training to CLI automation, MCP servers, Python scripting, and v1 plugins.
+        </p>
+
+        <div class="docs-hub-hero__actions">
+          <a href={startHref} class="action-btn action-btn--primary">
+            {bySlug.has("getting-started") ? `Start with v${docsVersion}` : "Open guide"}
+          </a>
+          <a href={refHref} class="action-btn action-btn--secondary">
+            {bySlug.has("reference/cli") ? "CLI reference" : "API reference"}
+          </a>
+        </div>
+
+        <!-- Live verification status strip -->
+        <div class="docs-verify-strip" aria-label="Documentation verification status">
+          <div class="stat-block">
+            <strong>v{docsVersion}</strong>
+            <span>
+              Pinned to <code>{syncMeta.ref || `v${docsVersion}`}</code>
+              {syncMeta.sourceCommit ? ` (${syncMeta.sourceCommit.slice(0, 10)})` : ""}
+            </span>
           </div>
+
+          <div class="stat-block">
+            <strong>{allDocs.length} {allDocs.length === 1 ? "guide" : "guides"}</strong>
+            <span>
+              {syncMeta.snippetCount > 0
+                ? `${syncMeta.snippetCount} single-source executable snippets`
+                : "Synced from MrNeRF/LichtFeld-Studio"}
+            </span>
+          </div>
+
+          <div class="stat-block">
+            <strong class="docs-verify-strip__meta">
+              <span>{tier1Passed ? "Tier 1 passing" : "Tier 1 ready"}</span>
+              <span class:list={["pill", tier1Passed ? "pill--success" : "pill--neutral"]}>
+                {verification.tier1.status}
+              </span>
+            </strong>
+            <span>
+              {totalCheckedBlocks > 0
+                ? `${verification.tier1.backedSnippets} backed + ${verification.tier1.inlineValidated} inline checks, ${verification.tier1.linksChecked} links`
+                : "Manifest, stub, CLI & MCP verifier"}
+            </span>
+          </div>
+
+          <div class="stat-block">
+            <strong class="docs-verify-strip__meta">
+              <span>{tier2Passed ? `${verification.tier2.passed} live tests` : "Tier 2 GPU suite"}</span>
+              <span class:list={["pill", tier2Passed ? "pill--success" : "pill--neutral"]}>
+                {verification.tier2.status}
+              </span>
+            </strong>
+            <span>
+              {tier2Passed
+                ? `${verification.tier2.runtime} on ${verification.tier2.gpu}`
+                : "Live CLI, Python & plugin execution"}
+            </span>
+          </div>
+        </div>
+
+        <!-- Instant client-side search -->
+        <div class="docs-search-wrap">
+          <div class="docs-search-bar">
+            <label for="docs-hub-search" class="visually-hidden">Search all documentation pages and headings</label>
+            <input
+              id="docs-hub-search"
+              type="search"
+              class="docs-search-bar__input"
+              placeholder="Search guides, CLI flags, MCP tools, Python APIs… (press /)"
+              autocomplete="off"
+              data-docs-hub-search
+            />
+            <button type="button" class="docs-search-bar__clear" data-docs-hub-clear hidden>Clear</button>
+          </div>
+
+          <div class="docs-search-results" data-docs-search-results hidden>
+            <p class="docs-search-results__status" data-docs-search-status></p>
+            <ul class="docs-search-results__list" data-docs-search-list></ul>
+          </div>
+        </div>
+      </header>
+
+      <!-- Grouped section directory -->
+      <div data-docs-directory>
+        {
+          sectionGroups.map((group) => (
+            <section class="rule-top docs-section-block" aria-labelledby={`docs-section-${group.id}`}>
+              <div class="docs-section-block__head">
+                <p class="kicker">{group.title}</p>
+                <h2 id={`docs-section-${group.id}`} class="section-title mb-2">
+                  {group.title}
+                </h2>
+                <p class="section-copy">{group.description}</p>
+              </div>
+
+              <div class="docs-cards">
+                {group.docs.map(({ entry, topHeadings }) => (
+                  <a href={withBase(base, `/docs/${entry.slug}/`)} class="docs-card">
+                    <div class="docs-card__top">
+                      <span class="docs-card__title">{entry.data.title}</span>
+                      {entry.data.badge && <span class="pill pill--primary">{entry.data.badge}</span>}
+                    </div>
+                    <span class="docs-card__desc">{entry.data.summary ?? entry.data.description}</span>
+                    {topHeadings.length > 0 && (
+                      <ul class="docs-card__topics">
+                        {topHeadings.map((heading) => (
+                          <li>{heading.text}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <span class="docs-card__cta">Read guide →</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ))
+        }
+      </div>
+
+      <div class="docs-help">
+        <p class="docs-help__label">Looking for something else?</p>
+        <div class="docs-help__links">
+          <a href={editorHref}>Gaussian Splat editor overview →</a>
+          <a href={pluginsHref}>Browse the plugin registry →</a>
+          <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">Source &amp; examples on GitHub →</a>
+          <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Ask in the Discord →</a>
         </div>
       </div>
     </div>
   </section>
+
+  <script type="application/json" id="docs-search-index" set:html={JSON.stringify(searchIndex)} />
 </Layout>
 
-<style>
-  .docs-index-page {
-    background: var(--page-bg);
+<script>
+  interface SearchHeading {
+    text: string;
+    slug: string;
   }
 
-  .docs-hero__title {
-    margin: 0 0 0.9rem;
-    max-width: 16ch;
+  interface SearchEntry {
+    slug: string;
+    href: string;
+    title: string;
+    description: string;
+    sectionTitle: string;
+    badge: string;
+    headings: SearchHeading[];
   }
 
-  .docs-hero__lead {
-    margin: 0 0 2rem;
-    max-width: 42rem;
+  interface SearchHit {
+    href: string;
+    sectionTitle: string;
+    title: string;
+    description: string;
+    score: number;
   }
 
-  .docs-cards {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem;
-  }
+  function initHubSearch() {
+    const dataEl = document.getElementById("docs-search-index");
+    const input = document.querySelector<HTMLInputElement>("[data-docs-hub-search]");
+    const clearBtn = document.querySelector<HTMLButtonElement>("[data-docs-hub-clear]");
+    const resultsWrap = document.querySelector<HTMLElement>("[data-docs-search-results]");
+    const statusEl = document.querySelector<HTMLElement>("[data-docs-search-status]");
+    const listEl = document.querySelector<HTMLUListElement>("[data-docs-search-list]");
+    const directoryEl = document.querySelector<HTMLElement>("[data-docs-directory]");
 
-  .docs-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    padding: 1.4rem 1.5rem 1.5rem;
-    border-radius: var(--card-radius);
-    background: var(--card-bg);
-    border: 1px solid var(--color-border-subtle);
-    text-decoration: none;
-    transition: border-color var(--transition-fast);
-  }
+    if (!dataEl || !input || !resultsWrap || !statusEl || !listEl || !directoryEl) return;
 
-  .docs-card:hover {
-    border-color: var(--color-border-hover);
-  }
-
-  .docs-card__title {
-    font-family: var(--font-display);
-    font-size: 1.2rem;
-    color: var(--color-heading);
-    letter-spacing: -0.01em;
-  }
-
-  .docs-card__desc {
-    color: var(--color-muted);
-    font-size: 0.9rem;
-    line-height: 1.6;
-  }
-
-  /* Mini table of contents pulled from the guide's ## headings. */
-  .docs-card__topics {
-    list-style: none;
-    margin: 0.65rem 0 0;
-    padding: 0.9rem 0 0;
-    border-top: 1px solid var(--color-border-subtle);
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
-  .docs-card__topics li {
-    position: relative;
-    padding-left: 1.1rem;
-    color: var(--color-body);
-    font-size: 0.9rem;
-    line-height: 1.4;
-  }
-
-  .docs-card__topics li::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0.55em;
-    width: 0.35rem;
-    height: 0.35rem;
-    border-radius: 999px;
-    background: rgba(var(--color-primary-rgb), 0.55);
-  }
-
-  .docs-card__cta {
-    margin-top: 1rem;
-    color: var(--color-primary-link);
-    font-weight: 700;
-    font-size: 0.92rem;
-    transition: transform var(--transition-fast);
-  }
-
-  .docs-card:hover .docs-card__cta {
-    color: var(--color-primary-link-hover);
-  }
-
-  /* Secondary resources row */
-  .docs-help {
-    margin-top: 2rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--color-border-subtle);
-  }
-
-  .docs-help__label {
-    margin: 0 0 0.75rem;
-    color: var(--color-muted);
-    font-size: 0.9rem;
-    font-weight: 700;
-  }
-
-  .docs-help__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem 1.75rem;
-  }
-
-  .docs-help__links a {
-    color: var(--color-primary-link);
-    font-weight: 700;
-    font-size: 0.95rem;
-    text-decoration: none;
-  }
-
-  .docs-help__links a:hover {
-    color: var(--color-primary-link-hover);
-  }
-
-  @media (max-width: 991.98px) {
-    .docs-cards {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 575.98px) {
-    .docs-hero__title {
-      max-width: 13ch;
+    let entries: SearchEntry[] = [];
+    try {
+      entries = JSON.parse(dataEl.textContent || "[]");
+    } catch {
+      return;
     }
 
-    .docs-help__links {
-      flex-direction: column;
-      gap: 0.7rem;
-    }
+    const render = () => {
+      const rawQuery = input.value.trim();
+      const query = rawQuery.toLowerCase();
+
+      if (clearBtn) clearBtn.hidden = query.length === 0;
+
+      if (!query) {
+        resultsWrap.hidden = true;
+        directoryEl.hidden = false;
+        listEl.innerHTML = "";
+        return;
+      }
+
+      const terms = query.split(/\s+/).filter(Boolean);
+      const hits: SearchHit[] = [];
+
+      for (const entry of entries) {
+        const titleLower = entry.title.toLowerCase();
+        const descLower = entry.description.toLowerCase();
+        const secLower = entry.sectionTitle.toLowerCase();
+        const pageHaystack = `${titleLower} ${descLower} ${secLower} ${entry.badge.toLowerCase()}`;
+
+        if (terms.every((t) => pageHaystack.includes(t))) {
+          const titleBoost = terms.every((t) => titleLower.includes(t)) ? 10 : 5;
+          hits.push({
+            href: entry.href,
+            sectionTitle: entry.sectionTitle,
+            title: entry.title,
+            description: entry.description,
+            score: titleBoost,
+          });
+        }
+
+        for (const heading of entry.headings) {
+          const headingHaystack = `${heading.text.toLowerCase()} ${titleLower} ${secLower}`;
+          if (terms.every((t) => headingHaystack.includes(t)) && terms.some((t) => heading.text.toLowerCase().includes(t))) {
+            hits.push({
+              href: `${entry.href}#${heading.slug}`,
+              sectionTitle: `${entry.sectionTitle} · ${entry.title}`,
+              title: heading.text,
+              description: `Jump to section in ${entry.title}`,
+              score: 4,
+            });
+          }
+        }
+      }
+
+      hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+      const topHits = hits.slice(0, 16);
+
+      directoryEl.hidden = true;
+      resultsWrap.hidden = false;
+      listEl.innerHTML = "";
+
+      if (topHits.length === 0) {
+        statusEl.textContent = `No matches for "${rawQuery}". Try searching for CLI, SLAM, MCP, tensor, or plugin.`;
+        return;
+      }
+
+      statusEl.textContent = `Showing ${topHits.length} ${topHits.length === 1 ? "result" : "results"} for "${rawQuery}"`;
+
+      for (const hit of topHits) {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.className = "docs-search-result";
+        a.href = hit.href;
+
+        const sec = document.createElement("span");
+        sec.className = "docs-search-result__section";
+        sec.textContent = hit.sectionTitle;
+
+        const title = document.createElement("span");
+        title.className = "docs-search-result__title";
+        title.textContent = hit.title;
+
+        const desc = document.createElement("span");
+        desc.className = "docs-search-result__desc";
+        desc.textContent = hit.description;
+
+        a.append(sec, title, desc);
+        li.appendChild(a);
+        listEl.appendChild(li);
+      }
+    };
+
+    input.addEventListener("input", render);
+    clearBtn?.addEventListener("click", () => {
+      input.value = "";
+      render();
+      input.focus();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+        return;
+      }
+      event.preventDefault();
+      input.focus();
+      input.select();
+    });
   }
-</style>
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initHubSearch, { once: true });
+  } else {
+    initHubSearch();
+  }
+</script>

@@ -1,103 +1,409 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import { withBase } from "@/utils/navigation";
+import { GITHUB_REPO_URL } from "@/constants/project";
+import type { BreadcrumbItem, DocsSectionId } from "@/config/site.config";
+import "@/styles/docs.css";
+
+export interface DocsNavItem {
+  slug: string;
+  title: string;
+  description: string;
+  summary?: string;
+  badge?: string;
+  order: number;
+}
+
+export interface DocsNavGroup {
+  id: DocsSectionId;
+  title: string;
+  description: string;
+  items: DocsNavItem[];
+}
+
+export interface DocsPageLink {
+  slug: string;
+  title: string;
+  sectionTitle: string;
+}
+
+export interface DocsSyncMeta {
+  version: string;
+  sourceRepo: string;
+  ref: string;
+  sourceCommit: string;
+  syncedAt: string;
+  pageCount: number;
+  snippetCount: number;
+}
+
+export interface DocsVerificationMeta {
+  version: string;
+  tier1: {
+    status: string;
+    checkedAt: string;
+    pages: number;
+    backedSnippets: number;
+    inlineValidated: number;
+    nonRunnable: number;
+    linksChecked: number;
+    errors: number;
+  };
+  tier2: {
+    status: string;
+    checkedAt: string;
+    runtime: string;
+    gpu: string;
+    passed: number;
+    failed: number;
+    skipped: number;
+    durationMs: number;
+  };
+}
 
 interface Props {
   title: string;
   description: string;
-  headings: Array<{ depth: number; slug: string; text: string }>;
-  docEntries: Array<{ slug: string; data: { title: string; order: number } }>;
+  sectionTitle: string;
+  version: string;
+  badge?: string;
+  entryId: string;
   currentSlug: string;
+  headings: Array<{ depth: number; slug: string; text: string }>;
+  navGroups: DocsNavGroup[];
+  prevPage?: DocsPageLink | null;
+  nextPage?: DocsPageLink | null;
+  breadcrumbs: BreadcrumbItem[];
+  syncMeta: DocsSyncMeta;
+  verification: DocsVerificationMeta;
 }
 
-const { title, description, headings, docEntries, currentSlug } = Astro.props;
-const base = import.meta.env.BASE_URL;
-const normalize = (p: string) => (p.endsWith("/") ? p.slice(0, -1) : p);
-const cleanBase = normalize(base);
+const {
+  title,
+  description,
+  sectionTitle,
+  version,
+  badge,
+  entryId,
+  currentSlug,
+  headings,
+  navGroups,
+  prevPage,
+  nextPage,
+  breadcrumbs,
+  syncMeta,
+  verification,
+} = Astro.props;
 
+const base = import.meta.env.BASE_URL;
+const docsHubHref = withBase(base, "/docs/");
 const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const hasBodyH1 = headings.some((h) => h.depth === 1);
+
+const sourceRef = syncMeta.ref || `v${version}`;
+const sourceRepoUrl = syncMeta.sourceRepo ? `https://github.com/${syncMeta.sourceRepo}` : GITHUB_REPO_URL;
+const sourceEditUrl = `${sourceRepoUrl}/blob/master/docs/site/${entryId}`;
+
+const tier1Passed = verification.tier1.status === "pass";
+const tier2Passed = verification.tier2.status === "pass";
 ---
 
-<Layout title={title} description={description}>
+<Layout
+  title={title}
+  description={description}
+  section={sectionTitle}
+  ogType="article"
+  breadcrumbs={breadcrumbs}
+>
   <section class="docs-page">
-    <div class="container content-frame px-4 py-5">
-      <div class="row g-4">
-        <div class="col-12 col-lg-4 order-1 order-lg-2">
-          <aside class="shell shell--compact docs-sidebar">
-            <p class="kicker">Documentation</p>
-            <nav class="docs-sidebar__nav">
-              {
-                docEntries.map((entry) => (
-                  <a
-                    href={`${cleanBase}/docs/${entry.slug}`}
-                    class:list={["docs-sidebar__link", { "is-active": entry.slug === currentSlug }]}
-                  >
-                    {entry.data.title}
-                  </a>
-                ))
-              }
-            </nav>
+    <div class="docs-frame">
+      <div class="docs-shell">
+        <!-- Mobile navigation & TOC disclosures (<= 991.98px) -->
+        <div class="docs-mobile-controls">
+          <details class="docs-disclosure">
+            <summary>
+              <span>Documentation menu</span>
+              <span class="pill pill--primary">v{version}</span>
+            </summary>
+            <div class="docs-disclosure__body">
+              <div class="docs-nav-groups">
+                {
+                  navGroups.map((group) => (
+                    <div class="docs-nav-group">
+                      <p class="docs-nav-group__title">{group.title}</p>
+                      <ul class="docs-nav-group__list">
+                        {group.items.map((item) => (
+                          <li>
+                            <a
+                              href={withBase(base, `/docs/${item.slug}/`)}
+                              class:list={["docs-nav-link", { "is-active": item.slug === currentSlug }]}
+                              aria-current={item.slug === currentSlug ? "page" : undefined}
+                            >
+                              <span>{item.title}</span>
+                              {item.badge && <span class="docs-nav-link__badge">{item.badge}</span>}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))
+                }
+              </div>
+            </div>
+          </details>
 
-            {
-              tocHeadings.length > 0 && (
-                <>
-                  <div class="docs-sidebar__sep docs-sidebar__sep--desktop" />
-                  <p class="docs-sidebar__toc-label docs-sidebar__toc-label--desktop">On this page</p>
-                  <nav class="docs-sidebar__toc docs-sidebar__toc--desktop">
+          {
+            tocHeadings.length > 0 && (
+              <details class="docs-disclosure">
+                <summary>On this page</summary>
+                <div class="docs-disclosure__body">
+                  <nav class="docs-toc__nav" aria-label="On this page">
                     {tocHeadings.map((h) => (
                       <a
                         href={`#${h.slug}`}
-                        class:list={["docs-sidebar__toc-link", { "docs-sidebar__toc-link--h3": h.depth === 3 }]}
+                        class:list={["docs-toc__link", { "docs-toc__link--h3": h.depth === 3 }]}
                         data-heading-slug={h.slug}
                       >
                         {h.text}
                       </a>
                     ))}
                   </nav>
-                  <details class="docs-toc-disclosure">
-                    <summary>On this page</summary>
-                    <nav class="docs-sidebar__toc docs-sidebar__toc--mobile" aria-label="On this page">
-                      {tocHeadings.map((h) => (
+                </div>
+              </details>
+            )
+          }
+        </div>
+
+        <!-- Left sticky navigation sidebar (>= 992px) -->
+        <aside class="docs-sidebar-left" aria-label="Documentation navigation">
+          <div class="docs-sidebar-left__head">
+            <a href={docsHubHref} class="docs-sidebar-left__home">Docs Hub</a>
+            <span class="pill pill--primary">v{version}</span>
+          </div>
+
+          <div class="docs-filter">
+            <label for="docs-sidebar-filter" class="visually-hidden">Filter documentation pages</label>
+            <input
+              id="docs-sidebar-filter"
+              type="search"
+              class="docs-filter__input"
+              placeholder="Filter pages..."
+              autocomplete="off"
+              data-docs-sidebar-filter
+            />
+            <kbd class="docs-filter__kbd" aria-hidden="true">/</kbd>
+          </div>
+
+          <nav class="docs-nav-groups" data-docs-nav-groups>
+            {
+              navGroups.map((group) => (
+                <div class="docs-nav-group" data-docs-nav-group>
+                  <p class="docs-nav-group__title">{group.title}</p>
+                  <ul class="docs-nav-group__list">
+                    {group.items.map((item) => (
+                      <li
+                        data-docs-nav-item
+                        data-search-text={`${item.title} ${item.summary ?? ""} ${item.description} ${group.title}`.toLowerCase()}
+                      >
                         <a
-                          href={`#${h.slug}`}
-                          class:list={["docs-sidebar__toc-link", { "docs-sidebar__toc-link--h3": h.depth === 3 }]}
-                          data-heading-slug={h.slug}
+                          href={withBase(base, `/docs/${item.slug}/`)}
+                          class:list={["docs-nav-link", { "is-active": item.slug === currentSlug }]}
+                          aria-current={item.slug === currentSlug ? "page" : undefined}
                         >
-                          {h.text}
+                          <span>{item.title}</span>
+                          {item.badge && <span class="docs-nav-link__badge">{item.badge}</span>}
                         </a>
-                      ))}
-                    </nav>
-                  </details>
-                </>
-              )
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
             }
-          </aside>
-        </div>
-        <div class="col-12 col-lg-8 order-2 order-lg-1">
-          <article class="shell docs-article">
-            <p class="kicker">{title}</p>
-            <div class="docs-article__content prose">
-              <slot />
+          </nav>
+          <p class="docs-filter__empty" data-docs-filter-empty hidden>No matching pages.</p>
+        </aside>
+
+        <!-- Center article -->
+        <article class="docs-article">
+          <nav aria-label="Breadcrumb">
+            <ol class="docs-breadcrumbs">
+              {
+                breadcrumbs.map((crumb, idx) => {
+                  const isLast = idx === breadcrumbs.length - 1;
+                  return (
+                    <>
+                      {idx > 0 && (
+                        <li class="docs-breadcrumbs__sep" aria-hidden="true">
+                          /
+                        </li>
+                      )}
+                      <li>
+                        {isLast ? (
+                          <span class="docs-breadcrumbs__current" aria-current="page">
+                            {crumb.name}
+                          </span>
+                        ) : (
+                          <a href={crumb.url}>{crumb.name}</a>
+                        )}
+                      </li>
+                    </>
+                  );
+                })
+              }
+            </ol>
+          </nav>
+
+          <header class="docs-article__header">
+            <div class="docs-article__eyebrow-row">
+              <p class="kicker">{sectionTitle}</p>
+              <span class="pill pill--neutral">v{version}</span>
+              {badge && <span class="pill pill--primary">{badge}</span>}
+              {tier2Passed ? (
+                <span class="pill pill--success" title={`Executed on ${verification.tier2.gpu}`}>
+                  Executable · {verification.tier2.passed} tested
+                </span>
+              ) : tier1Passed ? (
+                <span class="pill pill--success">Verified</span>
+              ) : null}
             </div>
-          </article>
-        </div>
+            {!hasBodyH1 && <h1 class="docs-article__title">{title}</h1>}
+            {!hasBodyH1 && description && <p class="docs-article__lead">{description}</p>}
+          </header>
+
+          {
+            tocHeadings.length > 0 && (
+              <details class="docs-disclosure docs-toc-inline">
+                <summary>On this page</summary>
+                <div class="docs-disclosure__body">
+                  <nav class="docs-toc__nav" aria-label="On this page">
+                    {tocHeadings.map((h) => (
+                      <a
+                        href={`#${h.slug}`}
+                        class:list={["docs-toc__link", { "docs-toc__link--h3": h.depth === 3 }]}
+                        data-heading-slug={h.slug}
+                      >
+                        {h.text}
+                      </a>
+                    ))}
+                  </nav>
+                </div>
+              </details>
+            )
+          }
+
+          <div class="docs-article__content prose">
+            <slot />
+          </div>
+
+          {
+            (prevPage || nextPage) && (
+              <nav class="docs-pagination" aria-label="Documentation pagination">
+                {prevPage && (
+                  <a href={withBase(base, `/docs/${prevPage.slug}/`)} class="docs-pagination__card">
+                    <span class="docs-pagination__dir">← Previous</span>
+                    <span class="docs-pagination__title">{prevPage.title}</span>
+                    <span class="docs-pagination__section">{prevPage.sectionTitle}</span>
+                  </a>
+                )}
+                {nextPage && (
+                  <a
+                    href={withBase(base, `/docs/${nextPage.slug}/`)}
+                    class="docs-pagination__card docs-pagination__card--next"
+                  >
+                    <span class="docs-pagination__dir">Next →</span>
+                    <span class="docs-pagination__title">{nextPage.title}</span>
+                    <span class="docs-pagination__section">{nextPage.sectionTitle}</span>
+                  </a>
+                )}
+              </nav>
+            )
+          }
+
+          <footer class="docs-article__footer">
+            <a
+              href={sourceEditUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="docs-article__source-link"
+            >
+              <i class="bi bi-github" aria-hidden="true"></i>
+              <span>View / Edit source in LichtFeld-Studio</span>
+            </a>
+            <span>
+              Synced from <code>{sourceRef}</code>
+              {syncMeta.sourceCommit ? ` (${syncMeta.sourceCommit.slice(0, 10)})` : ""}
+            </span>
+          </footer>
+        </article>
+
+        <!-- Sticky right "On this page" TOC (>= 1200px) -->
+        {
+          tocHeadings.length > 0 && (
+            <aside class="docs-sidebar-right" aria-label="Table of contents">
+              <p class="docs-toc__label">On this page</p>
+              <nav class="docs-toc__nav">
+                {tocHeadings.map((h) => (
+                  <a
+                    href={`#${h.slug}`}
+                    class:list={["docs-toc__link", { "docs-toc__link--h3": h.depth === 3 }]}
+                    data-heading-slug={h.slug}
+                  >
+                    {h.text}
+                  </a>
+                ))}
+              </nav>
+            </aside>
+          )
+        }
       </div>
     </div>
   </section>
 </Layout>
 
 <script>
+  function copyText(text: string): Promise<void> {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        resolve();
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function flashButtonLabel(btn: HTMLButtonElement, copiedLabel: string) {
+    const labelEl = btn.querySelector<HTMLElement>(".doc-snippet-btn__label");
+    const original = labelEl ? labelEl.textContent : btn.textContent;
+    btn.classList.add("is-copied");
+    if (labelEl) labelEl.textContent = copiedLabel;
+    window.setTimeout(() => {
+      btn.classList.remove("is-copied");
+      if (labelEl && original !== null) labelEl.textContent = original;
+    }, 1500);
+  }
+
   function initTocObserver() {
-    const tocLinks = document.querySelectorAll<HTMLAnchorElement>(".docs-sidebar__toc-link");
+    const tocLinks = document.querySelectorAll<HTMLAnchorElement>(".docs-toc__link[data-heading-slug]");
     if (!tocLinks.length) return;
 
     const slugToLinks = new Map<string, HTMLAnchorElement[]>();
     tocLinks.forEach((link) => {
       const slug = link.dataset.headingSlug;
       if (!slug) return;
-
-      const links = slugToLinks.get(slug) ?? [];
-      links.push(link);
-      slugToLinks.set(slug, links);
+      const list = slugToLinks.get(slug) ?? [];
+      list.push(link);
+      slugToLinks.set(slug, list);
     });
 
     const headingEls = Array.from(slugToLinks.keys())
@@ -108,11 +414,10 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
 
     const setActive = (slug: string) => {
       tocLinks.forEach((l) => l.classList.remove("is-active"));
-      const activeLinks = slugToLinks.get(slug) ?? [];
-      activeLinks.forEach((link) => link.classList.add("is-active"));
+      (slugToLinks.get(slug) ?? []).forEach((link) => link.classList.add("is-active"));
     };
 
-    const navHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--nav-height")) || 60;
+    const navHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--nav-height"), 10) || 60;
     const rootMargin = `${-(navHeight + 24)}px 0px -66% 0px`;
 
     const observer = new IntersectionObserver(
@@ -130,31 +435,111 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
     headingEls.forEach((el) => observer.observe(el));
   }
 
-  function initCodeCopy() {
-    document.querySelectorAll<HTMLPreElement>(".docs-article__content pre").forEach((pre) => {
+  function initSidebarFilter() {
+    const input = document.querySelector<HTMLInputElement>("[data-docs-sidebar-filter]");
+    const groups = document.querySelectorAll<HTMLElement>("[data-docs-nav-group]");
+    const emptyMsg = document.querySelector<HTMLElement>("[data-docs-filter-empty]");
+    if (!input || !groups.length) return;
+
+    const applyFilter = () => {
+      const query = input.value.trim().toLowerCase();
+      let visibleTotal = 0;
+
+      groups.forEach((group) => {
+        const items = group.querySelectorAll<HTMLElement>("[data-docs-nav-item]");
+        let groupVisible = 0;
+        items.forEach((item) => {
+          const text = item.dataset.searchText ?? "";
+          const match = !query || text.includes(query);
+          item.hidden = !match;
+          if (match) groupVisible += 1;
+        });
+        group.hidden = groupVisible === 0;
+        visibleTotal += groupVisible;
+      });
+
+      if (emptyMsg) {
+        emptyMsg.hidden = visibleTotal > 0;
+      }
+    };
+
+    input.addEventListener("input", applyFilter);
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+        return;
+      }
+      if (input.offsetParent === null) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+    });
+  }
+
+  function initCodeBlocks() {
+    const content = document.querySelector(".docs-article__content");
+    if (!content) return;
+
+    // 1. Pair SSR-rendered .doc-snippet-header elements with their following <pre>
+    content.querySelectorAll<HTMLElement>(".doc-snippet-header").forEach((header) => {
+      const next = header.nextElementSibling;
+      if (!(next instanceof HTMLPreElement)) return;
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "code-block code-block--framed";
+      header.parentNode?.insertBefore(wrapper, header);
+      wrapper.appendChild(header);
+      wrapper.appendChild(next);
+
+      const copyCodeBtn = header.querySelector<HTMLButtonElement>("[data-doc-copy-code]");
+      if (copyCodeBtn) {
+        copyCodeBtn.addEventListener("click", () => {
+          const code = next.querySelector("code");
+          const text = (code ?? next).textContent ?? "";
+          copyText(text).then(() => flashButtonLabel(copyCodeBtn, "Copied"));
+        });
+      }
+
+      const copyRunBtn = header.querySelector<HTMLButtonElement>("[data-doc-copy-run]");
+      const runCmd = header.dataset.runCmd;
+      if (copyRunBtn && runCmd) {
+        copyRunBtn.addEventListener("click", () => {
+          copyText(runCmd).then(() => flashButtonLabel(copyRunBtn, "Copied cmd"));
+        });
+      }
+    });
+
+    // 2. Plain <pre> blocks (without a snippet header) keep the clean hover copy button
+    content.querySelectorAll<HTMLPreElement>("pre").forEach((pre) => {
+      if (pre.closest(".code-block")) return;
+
       const wrapper = document.createElement("div");
       wrapper.className = "code-block";
-      pre.parentNode!.insertBefore(wrapper, pre);
+      pre.parentNode?.insertBefore(wrapper, pre);
       wrapper.appendChild(pre);
 
       const btn = document.createElement("button");
+      btn.type = "button";
       btn.className = "code-copy";
       btn.setAttribute("aria-label", "Copy code");
-      btn.innerHTML =
+      const copyIcon =
         '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10.5 5.5V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h2.5"/></svg>';
+      const checkIcon =
+        '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
+      btn.innerHTML = copyIcon;
       wrapper.appendChild(btn);
 
       btn.addEventListener("click", () => {
         const code = pre.querySelector("code");
-        const text = (code || pre).textContent || "";
-        navigator.clipboard.writeText(text).then(() => {
+        const text = (code ?? pre).textContent ?? "";
+        copyText(text).then(() => {
           btn.classList.add("is-copied");
-          btn.innerHTML =
-            '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
-          setTimeout(() => {
+          btn.innerHTML = checkIcon;
+          window.setTimeout(() => {
             btn.classList.remove("is-copied");
-            btn.innerHTML =
-              '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10.5 5.5V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h2.5"/></svg>';
+            btn.innerHTML = copyIcon;
           }, 1500);
         });
       });
@@ -163,7 +548,8 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
 
   function initAll() {
     initTocObserver();
-    initCodeCopy();
+    initSidebarFilter();
+    initCodeBlocks();
   }
 
   if (document.readyState === "loading") {
@@ -172,200 +558,3 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
     initAll();
   }
 </script>
-
-<style>
-  .docs-page {
-    background: var(--page-bg);
-  }
-
-  .docs-page .row,
-  .docs-page [class*="col-"],
-  .docs-sidebar,
-  .docs-article,
-  .docs-article__content {
-    min-width: 0;
-  }
-
-  .docs-article__content {
-    max-width: 100%;
-    overflow-wrap: break-word;
-  }
-
-  .docs-sidebar {
-    position: sticky;
-    top: calc(var(--nav-height) + 1.25rem);
-  }
-
-  /* The sidebar sits to the right of the article on large screens; a hairline
-     border keeps it reading as a distinct column now that the glass shells are flat. */
-  @media (min-width: 992px) {
-    .docs-sidebar {
-      border-left: 1px solid var(--color-border-subtle);
-      padding-left: 1.5rem;
-    }
-  }
-
-  .docs-sidebar__nav {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  .docs-sidebar__link {
-    display: block;
-    padding: 0.65rem 0.85rem;
-    border-radius: 0.85rem;
-    font-weight: 700;
-    font-size: 0.92rem;
-    color: var(--color-heading);
-    text-decoration: none;
-    transition:
-      background 0.15s ease-in-out,
-      box-shadow 0.15s ease-in-out;
-  }
-
-  .docs-sidebar__link:hover {
-    background: rgba(var(--color-primary-rgb), 0.04);
-  }
-
-  .docs-sidebar__link.is-active {
-    background: rgba(var(--color-primary-rgb), 0.08);
-    box-shadow: inset 0 0 0 1px rgba(var(--color-primary-rgb), 0.14);
-  }
-
-  .docs-sidebar__sep {
-    height: 1px;
-    background: var(--color-border-subtle);
-    margin: 0.75rem 0;
-  }
-
-  .docs-sidebar__toc-label {
-    font-size: 0.78rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--color-muted);
-    margin: 0 0 0.4rem;
-    padding: 0 0.85rem;
-  }
-
-  .docs-sidebar__toc {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    max-height: 60vh;
-    overflow-y: auto;
-  }
-
-  .docs-toc-disclosure {
-    display: none;
-  }
-
-  .docs-sidebar__toc-link {
-    display: block;
-    padding: 0.3rem 0.85rem;
-    font-size: 0.84rem;
-    color: var(--color-muted);
-    text-decoration: none;
-    border-left: 2px solid transparent;
-    transition:
-      color 0.15s ease-in-out,
-      border-color 0.15s ease-in-out;
-  }
-
-  .docs-sidebar__toc-link--h3 {
-    padding-left: 1.85rem;
-  }
-
-  .docs-sidebar__toc-link:hover {
-    color: var(--color-primary-link);
-  }
-
-  .docs-sidebar__toc-link.is-active {
-    color: var(--color-primary-link);
-    border-left-color: var(--color-primary);
-  }
-
-  .docs-article {
-    padding-bottom: clamp(1.75rem, 3vw, 2.75rem);
-  }
-
-  /* Markdown typography comes from the shared .prose class (src/styles/prose.css). */
-
-  @media (max-width: 991.98px) {
-    .docs-sidebar {
-      position: static;
-      top: auto;
-      /* Stacked above the article on small screens: separate with a hairline. */
-      border-bottom: 1px solid var(--color-border-subtle);
-      padding-bottom: 0.9rem;
-    }
-
-    .docs-sidebar__nav {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.45rem;
-    }
-
-    .docs-sidebar__link {
-      min-height: 2.75rem;
-      padding: 0.62rem 0.75rem;
-      font-size: 0.86rem;
-      border-radius: var(--rounded-lg);
-    }
-
-    .docs-sidebar__sep--desktop,
-    .docs-sidebar__toc-label--desktop,
-    .docs-sidebar__toc--desktop {
-      display: none;
-    }
-
-    .docs-toc-disclosure {
-      display: block;
-      margin-top: 0.75rem;
-      border-top: 1px solid var(--color-border-subtle);
-      padding-top: 0.75rem;
-    }
-
-    .docs-toc-disclosure summary {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      min-height: 2.75rem;
-      padding: 0.62rem 0.75rem;
-      border: 1px solid var(--color-border-subtle);
-      border-radius: var(--rounded-lg);
-      color: var(--color-heading);
-      cursor: pointer;
-      font-weight: 800;
-      list-style: none;
-    }
-
-    .docs-toc-disclosure summary::-webkit-details-marker {
-      display: none;
-    }
-
-    .docs-toc-disclosure summary::after {
-      content: "＋";
-      color: var(--color-muted);
-      font-size: 1rem;
-      line-height: 1;
-    }
-
-    .docs-toc-disclosure[open] summary::after {
-      content: "−";
-    }
-
-    .docs-sidebar__toc {
-      max-height: none;
-      margin-top: 0.55rem;
-      padding-block: 0.2rem;
-    }
-  }
-
-  @media (max-width: 575.98px) {
-    .docs-sidebar__nav {
-      grid-template-columns: 1fr;
-    }
-  }
-</style>

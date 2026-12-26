@@ -1,0 +1,94 @@
+---
+import { getCollection } from "astro:content";
+import DocsLayout, { type DocsNavGroup, type DocsPageLink } from "@/layouts/DocsLayout.astro";
+import { DOCS_SECTIONS, DOCS_VERSION, type BreadcrumbItem } from "@/config/site.config";
+import { withBase } from "@/utils/navigation";
+import syncMeta from "@/data/docs-sync-meta.json";
+import verification from "@/data/docs-verification.json";
+
+export async function getStaticPaths() {
+  const docEntries = await getCollection("docs");
+  return docEntries.map((entry) => ({
+    params: { slug: entry.slug },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await entry.render();
+
+const base = import.meta.env.BASE_URL;
+const allDocs = await getCollection("docs");
+
+const navGroups: DocsNavGroup[] = [...DOCS_SECTIONS]
+  .sort((a, b) => a.order - b.order)
+  .map((section) => ({
+    id: section.id,
+    title: section.title,
+    description: section.description,
+    items: allDocs
+      .filter((doc) => doc.data.section === section.id)
+      .sort((a, b) => a.data.order - b.data.order || a.data.title.localeCompare(b.data.title))
+      .map((doc) => ({
+        slug: doc.slug,
+        title: doc.data.title,
+        description: doc.data.description,
+        summary: doc.data.summary,
+        badge: doc.data.badge,
+        order: doc.data.order,
+      })),
+  }))
+  .filter((group) => group.items.length > 0);
+
+const orderedPages: DocsPageLink[] = navGroups.flatMap((group) =>
+  group.items.map((item) => ({
+    slug: item.slug,
+    title: item.title,
+    sectionTitle: group.title,
+  })),
+);
+
+const currentIdx = orderedPages.findIndex((page) => page.slug === entry.slug);
+const prevPage = currentIdx > 0 ? orderedPages[currentIdx - 1] : null;
+const nextPage = currentIdx >= 0 && currentIdx < orderedPages.length - 1 ? orderedPages[currentIdx + 1] : null;
+
+const currentGroup = navGroups.find((group) => group.id === entry.data.section);
+const sectionTitle = currentGroup?.title ?? "Documentation";
+const sectionLandingSlug = currentGroup?.items[0]?.slug;
+
+const breadcrumbs: BreadcrumbItem[] = [
+  { name: "Home", url: withBase(base, "/") },
+  { name: "Docs", url: withBase(base, "/docs/") },
+];
+
+if (sectionLandingSlug && sectionTitle.toLowerCase() !== entry.data.title.toLowerCase()) {
+  breadcrumbs.push({
+    name: sectionTitle,
+    url: withBase(base, `/docs/${sectionLandingSlug}/`),
+  });
+}
+
+breadcrumbs.push({
+  name: entry.data.title,
+  url: withBase(base, `/docs/${entry.slug}/`),
+});
+---
+
+<DocsLayout
+  title={entry.data.title}
+  description={entry.data.description}
+  sectionTitle={sectionTitle}
+  version={entry.data.version || DOCS_VERSION}
+  badge={entry.data.badge}
+  entryId={entry.id}
+  currentSlug={entry.slug}
+  headings={headings}
+  navGroups={navGroups}
+  prevPage={prevPage}
+  nextPage={nextPage}
+  breadcrumbs={breadcrumbs}
+  syncMeta={syncMeta}
+  verification={verification}
+>
+  <Content />
+</DocsLayout>

@@ -1,0 +1,92 @@
+name: Sync Canonical Docs from LichtFeld-Studio
+
+on:
+  repository_dispatch:
+    types: [docs-release-published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref (tag, branch, or commit SHA) in MrNeRF/LichtFeld-Studio"
+        required: true
+        default: "v0.5.5"
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: "sync-docs"
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          check-latest: true
+          cache: pnpm
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python typing dependencies for Pyright
+        run: python -m pip install --quiet numpy typing-extensions
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Determine target ref
+        id: ref
+        env:
+          PAYLOAD_REF: ${{ github.event.client_payload.ref }}
+          INPUT_REF: ${{ github.event.inputs.ref }}
+        run: |
+          TARGET_REF="${PAYLOAD_REF:-${INPUT_REF:-v0.5.5}}"
+          printf 'value=%s\n' "$TARGET_REF" >> "$GITHUB_OUTPUT"
+          printf 'Syncing docs from MrNeRF/LichtFeld-Studio@%s\n' "$TARGET_REF"
+
+      - name: Sync canonical docs
+        run: pnpm docs:sync -- --ref "$TARGET_REF"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_REF: ${{ steps.ref.outputs.value }}
+
+      - name: Verify executable docs (Tier 1)
+        run: pnpm docs:verify -- --fail-on-orphans --write-status
+
+      - name: Build Astro site
+        run: pnpm run build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_URL: https://lichtfeld.io/
+          BASE_PATH: /
+
+      - name: Open sync pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: "docs/sync-${{ steps.ref.outputs.value }}"
+          delete-branch: true
+          commit-message: "docs: sync canonical docs from LichtFeld-Studio@${{ steps.ref.outputs.value }}"
+          title: "docs: sync canonical docs from LichtFeld-Studio@${{ steps.ref.outputs.value }}"
+          body: |
+            Automated canonical documentation sync from `MrNeRF/LichtFeld-Studio@${{ steps.ref.outputs.value }}`.
+
+            - Ran `pnpm docs:sync --ref ${{ steps.ref.outputs.value }}`
+            - Verified all executable docs, CLI flags, MCP schemas, Python stubs, and internal links via `pnpm docs:verify --write-status`
+            - Verified production build via `pnpm run build`
+          labels: |
+            documentation
+            automated

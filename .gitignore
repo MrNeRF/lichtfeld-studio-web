@@ -14,6 +14,13 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 test-results/
+docs-harness/reports/
+
+# python caches
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
 
 # environment variables
 .env

@@ -51,7 +51,11 @@ const docsCollection = defineCollection({
   schema: z.object({
     title: z.string(),
     description: z.string(),
+    section: z.enum(["getting-started", "workflows", "reference", "python-plugins"]).default("python-plugins"),
     order: z.number(),
+    version: z.string().default("0.5.5"),
+    badge: z.string().optional(),
+    summary: z.string().optional(),
   }),
 });
 

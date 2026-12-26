@@ -2,7 +2,7 @@
 /**
  * NavMenu.astro
  *
- * The site's main menu: Home, five destinations, the download button and the
+ * The site's main menu: Home, six destinations, the download button and the
  * theme toggle. Everything else (community links, bounties, sign-in) is in the footer.
  */
 import { ANALYTICS_EVENTS } from "@/utils/analytics";
@@ -18,6 +18,7 @@ const items = [
   { label: "Plugins", href: withBase(base, "/plugins/") },
   { label: "Docs", href: withBase(base, "/docs/") },
   { label: "Blog", href: withBase(base, "/blog/") },
+  { label: "Contribute", href: withBase(base, "/contribute/") },
 ];
 const downloadHref = withBase(base, "/download/");
 
@@ -107,7 +108,7 @@ const isActive = (href: string) => (href === items[0].href ? currentPath === hre
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.55rem 0.8rem;
+    padding: 0.55rem 0.6rem;
     color: var(--color-body);
     font-size: 0.95rem;
     font-weight: 700;
@@ -119,6 +120,12 @@ const isActive = (href: string) => (href === items[0].href ? currentPath === hre
       box-shadow 0.15s ease-in-out,
       transform 0.15s ease-in-out;
     border-radius: var(--radius-pill);
+  }
+
+  @media (min-width: 1200px) {
+    .nav-menu__link {
+      padding: 0.55rem 0.8rem;
+    }
   }
 
   .nav-menu__link:hover {

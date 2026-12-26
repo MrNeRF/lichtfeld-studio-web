@@ -89,6 +89,13 @@ describe("homepage hero tablet layout", () => {
     );
   });
 
+  it("includes the Contribute destination in the main menu", () => {
+    const navMenuSource = readSource("src/components/NavMenu.astro");
+
+    expect(navMenuSource).toContain('{ label: "Contribute", href: withBase(base, "/contribute/") }');
+    expect(existsSync(resolve(process.cwd(), "src/pages/contribute/index.astro"))).toBe(true);
+  });
+
   it("offers every selection tool in the editor stage as an accessible tab", () => {
     expect(editorSource).toContain("SELECTION_TOOLS.map(");
     expect(editorSource).toContain('role="tablist"');

@@ -3,6 +3,8 @@
  * Keeping these here avoids magic strings across components.
  */
 
+// detail: {} — a visitor asked for a scene that waits for a tap, loading begins now
+export const SPLAT_EVT_LOAD_START = "splat:load-start";
 // detail: { percent: number, receivedBytes?: number, totalBytes?: number }
 export const SPLAT_EVT_LOADING_PROGRESS = "splat:loading-progress";
 // detail: {}

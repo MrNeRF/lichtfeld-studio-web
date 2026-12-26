@@ -1,7 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
+
+import { MOBILE_SPLAT_MEDIA_QUERY } from "@/constants/splat-viewer";
 
 const readSource = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const homePageSource = readSource("src/pages/index.astro");
@@ -108,6 +110,34 @@ describe("homepage hero tablet layout", () => {
     );
     expect(existsSync(resolve(process.cwd(), "public/static/home/shared-splat.webp"))).toBe(true);
     expect(downloadSource).toContain('id="account"');
+  });
+
+  it("shows phones a still picture and loads the 3D scene only on a tap", () => {
+    const splatSource = readSource("src/components/Splat.astro");
+
+    expect(homePageSource).toContain("loadOnTapOnMobile={true}");
+    expect(homePageSource).toContain("static/botanics/preview-phone.webp");
+    expect(statSync(resolve(process.cwd(), "public/static/botanics/preview-phone.webp")).size).toBeLessThan(200_000);
+
+    // The viewer must stay a separate download: only its types may be imported up front.
+    expect(splatSource).toContain('await import("../script/splat/SuperSplatViewer")');
+    expect(splatSource).not.toMatch(/import \{[^}]*\} from "\.\.\/script\/splat\/SuperSplatViewer"/);
+
+    // CSS cannot read the constant, so the literal condition has to match it.
+    expect(splatSource).toContain(`@media ${MOBILE_SPLAT_MEDIA_QUERY} {`);
+    expect(homePageSource).toContain(`@media ${MOBILE_SPLAT_MEDIA_QUERY} {`);
+  });
+
+  it("states the size of the scene a tap downloads", () => {
+    const sceneDirectory = resolve(process.cwd(), "public/static/botanics");
+    const sceneBytes = readdirSync(sceneDirectory)
+      .filter((file) => !file.startsWith("preview"))
+      .reduce((total, file) => total + statSync(resolve(sceneDirectory, file)).size, 0);
+    const viewerBytes = 460_000; // gzipped
+
+    expect(homePageSource).toContain(
+      `const HERO_SCENE_SIZE = "${Math.round((sceneBytes + viewerBytes) / 1_000_000)} MB";`,
+    );
   });
 
   it("reports scene loading in the hero chip instead of the viewer's own panel", () => {

@@ -1,5 +1,5 @@
 ---
-import { MIN_VIEWPORT_VISIBILITY_FOR_RENDER } from "@/constants/splat-viewer";
+import { MIN_VIEWPORT_VISIBILITY_FOR_RENDER, MOBILE_SPLAT_MEDIA_QUERY } from "@/constants/splat-viewer";
 
 /**
  * Camera control scheme type.
@@ -43,6 +43,14 @@ interface SplatProps {
 
   /** Optional absolute/relative URL for the preview image. Defaults to BASE_URL/static/<scene>/preview.webp */
   previewSrc?: string;
+
+  /**
+   * Preview image for phones, used together with `loadOnTapOnMobile`.
+   *
+   * It stays sharp until the scene has rendered, so it must show the scene's
+   * first camera pose. A square capture lines up at every aspect ratio.
+   */
+  mobilePreviewSrc?: string;
 
   /** Loading strategy for the static preview image. */
   previewLoading?: "eager" | "lazy";
@@ -108,6 +116,12 @@ interface SplatProps {
   disableDriftOnMobile?: boolean;
 
   /**
+   * On phones, show only the preview image until the visitor taps it. Neither
+   * the viewer code nor the scene is downloaded before that.
+   */
+  loadOnTapOnMobile?: boolean;
+
+  /**
    * Send `viewer_first_frame` analytics when this viewer renders.
    *
    * The homepage hero disables this because pageviews already tell us that
@@ -133,6 +147,8 @@ const {
   idleAnimation = "drift-pause",
   minViewportVisibilityForRender = MIN_VIEWPORT_VISIBILITY_FOR_RENDER,
   disableDriftOnMobile = false,
+  loadOnTapOnMobile = false,
+  mobilePreviewSrc,
   trackFirstFrameAnalytics = true,
 } = Astro.props as SplatProps;
 
@@ -173,6 +189,7 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
     data-idle-animation={idleAnimation}
     data-min-viewport-visibility={minViewportVisibilityForRender.toString()}
     data-disable-drift-on-mobile={disableDriftOnMobile.toString()}
+    data-load-on-tap-on-mobile={loadOnTapOnMobile.toString()}
     data-track-first-frame-analytics={trackFirstFrameAnalytics.toString()}
     data-asset-file={assetFile}
     data-document-file={documentFile}
@@ -192,15 +209,18 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
     -->
     <div class="splat-loading" aria-live="polite" aria-busy="true">
       <!-- Scene preview shown while assets stream; kept under the panel -->
-      <img
-        class="splat-loading__preview"
-        src={previewSrc}
-        alt="Scene preview"
-        decoding="async"
-        loading={previewLoading}
-        fetchpriority={previewFetchPriority}
-        aria-hidden="true"
-      />
+      <picture>
+        {mobilePreviewSrc && <source media={MOBILE_SPLAT_MEDIA_QUERY} srcset={mobilePreviewSrc} />}
+        <img
+          class="splat-loading__preview"
+          src={previewSrc}
+          alt="Scene preview"
+          decoding="async"
+          loading={previewLoading}
+          fetchpriority={previewFetchPriority}
+          aria-hidden="true"
+        />
+      </picture>
 
       <div class="splat-loading__panel" role="group" aria-label="Loading 3D scene">
         <div class="splat-loading__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -220,13 +240,14 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
 )}
 
 <script>
-  import { SuperSplatViewer } from "../script/splat/SuperSplatViewer";
+  import type { SuperSplatViewer, SuperSplatViewerConfig } from "../script/splat/SuperSplatViewer";
   import {
     clampViewportVisibilityThreshold,
     MIN_VIEWPORT_VISIBILITY_FOR_RENDER,
     MOBILE_SPLAT_MEDIA_QUERY,
   } from "@/constants/splat-viewer";
   import {
+    SPLAT_EVT_LOAD_START,
     SPLAT_EVT_LOADING_PROGRESS,
     SPLAT_EVT_LOADED,
     SPLAT_EVT_FIRST_FRAME,
@@ -245,6 +266,15 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
   class AstroSplat extends HTMLElement {
     /** Reference to the viewer instance for cleanup. */
     private _viewer?: SuperSplatViewer;
+
+    /** Identifies the newest viewer request, so that an outdated one never creates a viewer. */
+    private _viewerRequest = 0;
+
+    /** The viewer code did not arrive. Browsers remember a failed import, so only a reload fetches it again. */
+    private _viewerCodeFailed = false;
+
+    /** Last known visible fraction, for a viewer that is created after the observer reported it. */
+    private _visibleRatio?: number;
 
     /** IntersectionObserver for visibility tracking. */
     private _intersectionObserver?: IntersectionObserver;
@@ -384,10 +414,7 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
         this.dispatchEvent(new CustomEvent(SPLAT_EVT_FALLBACK));
       };
 
-      // ======================
-      // Viewer init (using new modular implementation)
-      // ======================
-      this._viewer = new SuperSplatViewer({
+      const viewerOptions: SuperSplatViewerConfig = {
         canvas,
         scene: this._currentScene,
         sizeElement: this.parentElement as HTMLElement,
@@ -398,7 +425,12 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
         controlScheme,
         idleAnimation: effectiveIdleAnimation,
         minViewportVisibilityForRender,
-      });
+      };
+
+      /** On phones the scene can wait behind its preview image for a tap. */
+      const loadsOnTap = this.getAttribute("data-load-on-tap-on-mobile") === "true" && this._isMobileViewport();
+      let isWaitingForTap = loadsOnTap;
+      let hasFailed = false;
 
       // Click-to-advance (optional).
       // When enabled, clicking on the viewer cycles through predefined camera poses.
@@ -406,26 +438,89 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
       const enablePoseCycling = this.getAttribute("data-enable-pose-cycling") !== "false";
 
       if (enablePoseCycling) {
-        const cyclePose = () => {
+        const cyclePose = ({ afterLoad = false } = {}) => {
           console.debug("[Splat] click handler - dispatching splatviewer:active");
 
           // Dispatch splatviewer:active immediately when user clicks to cycle poses.
           // This is necessary because the state transition (idle → transitioning → idle)
           // doesn't emit 'splat:active' (only user control modes like orbit/fly do).
           // Without this, the hero content wouldn't hide when clicking to cycle.
-          document.dispatchEvent(new CustomEvent("splatviewer:active"));
+          document.dispatchEvent(new CustomEvent("splatviewer:active", { detail: { afterLoad } }));
 
           this._viewer?.togglePose(1000);
         };
 
-        this.addEventListener("click", cyclePose);
+        const label = this.getAttribute("aria-label") ?? "";
+
+        if (loadsOnTap) {
+          this.setAttribute("aria-label", "Load the 3D scene");
+          overlay?.setAttribute("aria-busy", "false");
+
+          // The preview shows the same view as the first frame, so move on to the
+          // next camera angle right away: that is what tells the visitor it is 3D now.
+          this.addEventListener(
+            SPLAT_EVT_FIRST_FRAME,
+            () => {
+              this.setAttribute("aria-label", label);
+              window.setTimeout(() => {
+                if ((this._visibleRatio ?? 0) >= this._minViewportVisibilityForRender) {
+                  cyclePose({ afterLoad: true });
+                }
+              }, OVERLAY_FADE_MS);
+            },
+            { once: true },
+          );
+
+          // A dropped connection leaves the preview in place; the next tap tries again.
+          this.addEventListener(SPLAT_EVT_FALLBACK, () => {
+            isWaitingForTap = true;
+            hasFailed = true;
+          });
+        }
+
+        const handleTap = () => {
+          if (isWaitingForTap) {
+            if (this._viewerCodeFailed) {
+              window.location.reload();
+
+              return;
+            }
+
+            isWaitingForTap = false;
+            overlay?.setAttribute("aria-busy", "true");
+            this.dispatchEvent(new CustomEvent(SPLAT_EVT_LOAD_START));
+
+            if (hasFailed) {
+              // Same scene again: this also disposes the failed viewer and resets the overlay.
+              this._loadScene(
+                viewerOptions.scene,
+                controlScheme,
+                assetFile,
+                documentFile,
+                skyboxImage,
+                this._previewSrc,
+              );
+            } else {
+              void this._startViewer(viewerOptions);
+            }
+
+            return;
+          }
+
+          // Further taps have nothing to act on until the scene has rendered.
+          if (!loadsOnTap || this._hasFirstFrame) {
+            cyclePose();
+          }
+        };
+
+        this.addEventListener("click", handleTap);
         this.addEventListener("keydown", (event) => {
           if (event.key !== "Enter" && event.key !== " ") {
             return;
           }
 
           event.preventDefault();
-          cyclePose();
+          handleTap();
         });
       }
 
@@ -513,8 +608,6 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
           });
           showPreviewFallback(message);
         });
-
-        this._armFirstFrameTimeout();
       }
 
       // Preview Image
@@ -568,6 +661,7 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
           const entry = entries[0];
 
           // entry.intersectionRatio ∈ [0,1]; pass to viewer to decide suspend/resume.
+          this._visibleRatio = entry.intersectionRatio;
           this._viewer?.setViewportVisibility(entry.intersectionRatio);
         },
         { root: null, threshold: [0, this._minViewportVisibilityForRender] },
@@ -579,8 +673,9 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
       this._visibilityHandler = () => this._viewer?.notifyPageVisibility(document.hidden);
       document.addEventListener("visibilitychange", this._visibilityHandler, { passive: true });
 
-      // Initialize once in case we mount hidden.
-      this._visibilityHandler();
+      if (!isWaitingForTap) {
+        void this._startViewer(viewerOptions);
+      }
 
       // ===== Page Activity: resume idle animation on any page interaction =====
       // This replicates the old SplatCanvas behavior where any page activity
@@ -606,6 +701,37 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
         // Store for cleanup
         this._activityEvents = activityEvents;
       }
+    }
+
+    /**
+     * Downloads the viewer code and creates the viewer. The code is a separate
+     * file, so that a page whose scene waits for a tap does not pay for it.
+     */
+    private async _startViewer(options: SuperSplatViewerConfig): Promise<void> {
+      const request = ++this._viewerRequest;
+      const viewerModule = await import("../script/splat/SuperSplatViewer").catch(() => undefined);
+
+      // Removed from the page or switched to another scene in the meantime.
+      if (request !== this._viewerRequest) {
+        return;
+      }
+
+      if (!viewerModule) {
+        this._viewerCodeFailed = true;
+        this.dispatchEvent(new CustomEvent(SPLAT_EVT_ERROR, { detail: { message: "Viewer code did not load" } }));
+
+        return;
+      }
+
+      this._viewer = new viewerModule.SuperSplatViewer(options);
+
+      // Visibility may have been reported before the viewer existed.
+      if (this._visibleRatio !== undefined) {
+        this._viewer.setViewportVisibility(this._visibleRatio);
+      }
+
+      this._viewer.notifyPageVisibility(document.hidden);
+      this._armFirstFrameTimeout();
     }
 
     /**
@@ -735,7 +861,8 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
         isMobileViewport: this._isMobileViewport(),
       });
 
-      this._viewer = new SuperSplatViewer({
+      this._hasFirstFrame = false;
+      void this._startViewer({
         canvas,
         scene,
         sizeElement: this.parentElement as HTMLElement,
@@ -747,9 +874,6 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
         idleAnimation: effectiveIdleAnimation,
         minViewportVisibilityForRender: this._minViewportVisibilityForRender,
       });
-
-      this._hasFirstFrame = false;
-      this._armFirstFrameTimeout();
     }
 
     /**
@@ -769,6 +893,8 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
     }
 
     disconnectedCallback() {
+      this._viewerRequest += 1;
+
       // Clean up intersection observer
       if (this._intersectionObserver) {
         this._intersectionObserver.disconnect();
@@ -894,6 +1020,22 @@ const isSplatDisabled = import.meta.env.DISABLE_SPLAT === "true";
 
   .splat-loading__preview.is-hidden {
     display: none;
+  }
+
+  /* Phones that wait for a tap: a sharp, unshaded preview from the first paint
+     until the scene has rendered. Same condition as MOBILE_SPLAT_MEDIA_QUERY. */
+  @media (max-width: 767.98px) and (pointer: coarse) {
+    astro-splat[data-load-on-tap-on-mobile="true"] .splat-loading {
+      background: none;
+      backdrop-filter: none;
+    }
+
+    astro-splat[data-load-on-tap-on-mobile="true"] .splat-loading__preview {
+      opacity: 1;
+      filter: none;
+      transform: none;
+      will-change: auto;
+    }
   }
 
   .splat-loading__error {

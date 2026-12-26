@@ -1009,8 +1009,23 @@ export class SuperSplatViewer implements IDisposable {
       );
     };
 
-    // Load assets
-    await new Promise<void>((resolve) => loader.load(resolve));
+    // The engine finishes loading even when files are missing and then draws the
+    // scene without them, so collect the failures here. A missing sky is acceptable.
+    const failedAssets: string[] = [];
+    const collectFailure = (_error: unknown, asset: Asset) => {
+      if (asset !== skyboxAsset) {
+        failedAssets.push(asset.name);
+      }
+    };
+
+    this._app.assets.on('error', collectFailure);
+    await new Promise<void>((resolve) => loader.load(() => resolve()));
+    this._app?.assets?.off('error', collectFailure);
+
+    if (failedAssets.length > 0) {
+      progress.dispose();
+      throw new Error(`Scene files did not load: ${failedAssets.join(', ')}`);
+    }
 
     // Emit loaded events
     this.events.emit('loading:complete', undefined);

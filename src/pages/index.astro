@@ -54,6 +54,9 @@ const [latestRelease, contributors, repoStats] = await Promise.all([
   getRepoStats(),
 ]);
 
+/** What a phone downloads when a visitor taps the hero: the botanics scene plus the viewer. */
+const HERO_SCENE_SIZE = "14 MB";
+
 const compactNumber = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
 const stableWindowsVersion = `v${latestRelease?.version ?? LATEST_RELEASE.version}`;
@@ -161,6 +164,8 @@ const seoImageAlt = "LichtFeld Studio — open-source 3D Gaussian Splatting soft
           controlScheme="none"
           minViewportVisibilityForRender={HOMEPAGE_MIN_VIEWPORT_VISIBILITY_FOR_RENDER}
           disableDriftOnMobile={true}
+          loadOnTapOnMobile={true}
+          mobilePreviewSrc={`${base}static/botanics/preview-phone.webp`}
           trackFirstFrameAnalytics={false}
           previewLoading="eager"
           previewFetchPriority="high"
@@ -172,12 +177,15 @@ const seoImageAlt = "LichtFeld Studio — open-source 3D Gaussian Splatting soft
     <div class="hero__content">
       <!-- Backdrop panel -->
       <div class="container content-frame px-4">
-        <!-- One chip for the scene's whole life: load progress first, then the click hint. -->
-        <div class="hero__scene-cue" data-state="loading">
+        <!-- One chip for the scene's whole life: on phones the offer to load it, then progress, then the click hint. -->
+        <div class="hero__scene-cue" data-state="loading" data-scene-size={HERO_SCENE_SIZE}>
           <span class="hero__scene-cue-label">
             <span class="hero__scene-cue-icon" aria-hidden="true">
-              <svg class="bi" width="0.95em" height="0.95em">
-                <use href={`${base}static/bootstrap-icons.svg#hand-index-thumb`}></use>
+              <svg class="bi" width="0.95em" height="0.95em" viewBox="0 0 16 16" fill="currentColor">
+                <path
+                  d="M6.75 1a.75.75 0 0 1 .75.75V8a.5.5 0 0 0 1 0V5.467l.086-.004c.317-.012.637-.008.816.027.134.027.294.096.448.182.077.042.15.147.15.314V8a.5.5 0 0 0 1 0V6.435l.106-.01c.316-.024.584-.01.708.04.118.046.3.207.486.43.081.096.15.19.2.259V8.5a.5.5 0 1 0 1 0v-1h.342a1 1 0 0 1 .995 1.1l-.271 2.715a2.5 2.5 0 0 1-.317.991l-1.395 2.442a.5.5 0 0 1-.434.252H6.118a.5.5 0 0 1-.447-.276l-1.232-2.465-2.512-4.185a.517.517 0 0 1 .809-.631l2.41 2.41A.5.5 0 0 0 6 9.5V1.75A.75.75 0 0 1 6.75 1M8.5 4.466V1.75a1.75 1.75 0 1 0-3.5 0v6.543L3.443 6.736A1.517 1.517 0 0 0 1.07 8.588l2.491 4.153 1.215 2.43A1.5 1.5 0 0 0 6.118 16h6.302a1.5 1.5 0 0 0 1.302-.756l1.395-2.441a3.5 3.5 0 0 0 .444-1.389l.271-2.715a2 2 0 0 0-1.99-2.199h-.581a5 5 0 0 0-.195-.248c-.191-.229-.51-.568-.88-.716-.364-.146-.846-.132-1.158-.108l-.132.012a1.26 1.26 0 0 0-.56-.642 2.6 2.6 0 0 0-.738-.288c-.31-.062-.739-.058-1.05-.046zm2.094 2.025"
+                >
+                </path>
               </svg>
             </span>
             <span class="hero__scene-cue-copy">
@@ -380,7 +388,13 @@ const seoImageAlt = "LichtFeld Studio — open-source 3D Gaussian Splatting soft
 </Layout>
 
 <script>
-  import { SPLAT_EVT_FALLBACK, SPLAT_EVT_FIRST_FRAME, SPLAT_EVT_LOADING_PROGRESS } from "@/constants/splat-events";
+  import {
+    SPLAT_EVT_FALLBACK,
+    SPLAT_EVT_FIRST_FRAME,
+    SPLAT_EVT_LOAD_START,
+    SPLAT_EVT_LOADING_PROGRESS,
+  } from "@/constants/splat-events";
+  import { MOBILE_SPLAT_MEDIA_QUERY } from "@/constants/splat-viewer";
   import { withBase } from "@/utils/navigation";
 
   /** Sections that used to be on this page, so links people have shared still lead to the content. */
@@ -396,7 +410,10 @@ const seoImageAlt = "LichtFeld Studio — open-source 3D Gaussian Splatting soft
 
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /** Drives the hero chip: load progress, then the click hint, or a note when only the preview is shown. */
+  /**
+   * Drives the hero chip: on phones the offer to load the scene, then load progress,
+   * then the click hint, or a note when only the preview is shown.
+   */
   function initSceneCue(): void {
     const splat = document.querySelector<HTMLElement>(".hero astro-splat");
     const cue = document.querySelector<HTMLElement>(".hero__scene-cue");
@@ -415,9 +432,22 @@ const seoImageAlt = "LichtFeld Studio — open-source 3D Gaussian Splatting soft
 
     const setState = (state: string, titleText: string, subtitleText: string) => {
       cue.dataset.state = state;
+      cue.dataset.started = "";
       title.textContent = titleText;
       subtitle.textContent = subtitleText;
     };
+
+    // Same rule as the viewer's `loadOnTapOnMobile`.
+    const loadsOnTap =
+      splat.dataset.loadOnTapOnMobile === "true" && window.matchMedia(MOBILE_SPLAT_MEDIA_QUERY).matches;
+
+    if (loadsOnTap) {
+      setState("waiting", "Tap for 3D", `Loads the scene, ${cue.dataset.sceneSize}`);
+      splat.addEventListener(SPLAT_EVT_LOAD_START, () => {
+        cue.style.removeProperty("--cue-progress");
+        setState("loading", "Loading", "0%");
+      });
+    }
 
     splat.addEventListener(SPLAT_EVT_LOADING_PROGRESS, (event) => {
       if (cue.dataset.state !== "loading") {
@@ -433,7 +463,11 @@ const seoImageAlt = "LichtFeld Studio — open-source 3D Gaussian Splatting soft
       setState("ready", `${verb} scene`, "Jump to the next camera angle");
     });
     splat.addEventListener(SPLAT_EVT_FALLBACK, () => {
-      setState("fallback", "Preview image", "The 3D scene could not load");
+      if (loadsOnTap) {
+        setState("waiting", "Could not load", "Tap to try again");
+      } else {
+        setState("fallback", "Preview image", "The 3D scene could not load");
+      }
     });
   }
 
@@ -473,8 +507,11 @@ const seoImageAlt = "LichtFeld Studio — open-source 3D Gaussian Splatting soft
     // Keyboard focus must never land on a hidden button.
     heroContent.addEventListener("focusin", restore);
 
-    document.addEventListener("splatviewer:active", () => {
-      if (!userClickedOnViewer) {
+    document.addEventListener("splatviewer:active", (event) => {
+      // A scene loaded by a tap moves by itself once it is ready; that counts as the visitor's click.
+      const isAfterLoad = Boolean((event as CustomEvent<{ afterLoad?: boolean }>).detail?.afterLoad);
+
+      if (!userClickedOnViewer && !isAfterLoad) {
         return;
       }
 
@@ -990,8 +1027,21 @@ const seoImageAlt = "LichtFeld Studio — open-source 3D Gaussian Splatting soft
     box-shadow: 0 0 0 0 rgba(191, 219, 254, 0.18);
   }
 
-  .hero__scene-cue[data-state="ready"] .hero__scene-cue-icon {
+  .hero__scene-cue:is([data-state="ready"], [data-state="waiting"]) .hero__scene-cue-icon {
     animation: heroSceneCueTap 2.2s ease-out infinite;
+  }
+
+  /* While the scene waits for a tap, only the picture and the chip start the
+     download, not a stray tap on the text. */
+  .hero__scene-cue[data-state="waiting"] + .hero__stack {
+    pointer-events: auto;
+  }
+
+  /* Phones show no progress before the script has offered the scene */
+  @media (max-width: 767.98px) and (pointer: coarse) {
+    .hero__scene-cue[data-state="loading"]:not([data-started]) {
+      visibility: hidden;
+    }
   }
 
   .hero__scene-cue[data-state="fallback"] .hero__scene-cue-icon {
@@ -1070,7 +1120,7 @@ const seoImageAlt = "LichtFeld Studio — open-source 3D Gaussian Splatting soft
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hero__scene-cue[data-state="ready"] .hero__scene-cue-icon {
+    .hero__scene-cue:is([data-state="ready"], [data-state="waiting"]) .hero__scene-cue-icon {
       animation: none;
     }
   }

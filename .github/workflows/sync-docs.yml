@@ -54,8 +54,11 @@ jobs:
           INPUT_REF: ${{ github.event.inputs.ref }}
         run: |
           TARGET_REF="${PAYLOAD_REF:-${INPUT_REF:-v0.5.5}}"
+          SAFE_REF="$(printf '%s' "$TARGET_REF" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-32)"
+          SAFE_BRANCH="sync-docs-${SAFE_REF:-release}"
           printf 'value=%s\n' "$TARGET_REF" >> "$GITHUB_OUTPUT"
-          printf 'Syncing docs from MrNeRF/LichtFeld-Studio@%s\n' "$TARGET_REF"
+          printf 'safe_branch=%s\n' "$SAFE_BRANCH" >> "$GITHUB_OUTPUT"
+          printf 'Syncing docs from MrNeRF/LichtFeld-Studio@%s (branch: %s)\n' "$TARGET_REF" "$SAFE_BRANCH"
 
       - name: Sync canonical docs
         run: pnpm docs:sync -- --ref "$TARGET_REF"
@@ -77,15 +80,15 @@ jobs:
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          branch: "docs/sync-${{ steps.ref.outputs.value }}"
+          branch: "${{ steps.ref.outputs.safe_branch }}"
           delete-branch: true
           commit-message: "docs: sync canonical docs from LichtFeld-Studio@${{ steps.ref.outputs.value }}"
           title: "docs: sync canonical docs from LichtFeld-Studio@${{ steps.ref.outputs.value }}"
           body: |
             Automated canonical documentation sync from `MrNeRF/LichtFeld-Studio@${{ steps.ref.outputs.value }}`.
 
-            - Ran `pnpm docs:sync --ref ${{ steps.ref.outputs.value }}`
-            - Verified all executable docs, CLI flags, MCP schemas, Python stubs, and internal links via `pnpm docs:verify --write-status`
+            - Ran `pnpm docs:sync -- --ref ${{ steps.ref.outputs.value }}`
+            - Verified all executable docs, CLI flags, MCP schemas, Python stubs, visual assets, and internal links via `pnpm docs:verify -- --fail-on-orphans --write-status`
             - Verified production build via `pnpm run build`
           labels: |
             documentation

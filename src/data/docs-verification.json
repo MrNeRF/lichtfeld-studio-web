@@ -2,11 +2,11 @@
   "version": "0.5.5",
   "tier1": {
     "status": "pass",
-    "checkedAt": "2026-12-26T11:56:47.257Z",
+    "checkedAt": "2026-12-26T12:32:36.863Z",
     "pages": 13,
     "backedSnippets": 40,
     "inlineValidated": 56,
-    "nonRunnable": 11,
+    "nonRunnable": 10,
     "linksChecked": 83,
     "errors": 0
   },

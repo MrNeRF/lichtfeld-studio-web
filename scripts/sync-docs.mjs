@@ -37,10 +37,16 @@ function shouldIgnoreEntry(name) {
   return IGNORED_NAMES.has(name) || name.endsWith(".pyc") || name.endsWith(".pyo");
 }
 
-export function listFilesRecursive(rootDir, baseDir = rootDir) {
+export function listFilesRecursive(rootDir, baseDir = rootDir, exclude = []) {
   if (!fs.existsSync(rootDir)) {
     return [];
   }
+  const normalizedExcludes = (exclude || []).map((e) =>
+    String(e).replace(/^\/+|\/+$/g, "")
+  );
+  const isExcluded = (relPath) =>
+    normalizedExcludes.some((ex) => relPath === ex || relPath.startsWith(`${ex}/`));
+
   const results = [];
   const entries = fs.readdirSync(rootDir, { withFileTypes: true });
   entries.sort((a, b) => a.name.localeCompare(b.name));
@@ -49,10 +55,14 @@ export function listFilesRecursive(rootDir, baseDir = rootDir) {
       continue;
     }
     const full = path.join(rootDir, entry.name);
+    const rel = path.relative(baseDir, full).split(path.sep).join("/");
+    if (isExcluded(rel)) {
+      continue;
+    }
     if (entry.isDirectory()) {
-      results.push(...listFilesRecursive(full, baseDir));
+      results.push(...listFilesRecursive(full, baseDir, exclude));
     } else if (entry.isFile()) {
-      results.push(path.relative(baseDir, full).split(path.sep).join("/"));
+      results.push(rel);
     }
   }
   return results;
@@ -85,26 +95,43 @@ export function countDocsAndSnippets(repoRoot) {
   const snippetFiles = listFilesRecursive(path.join(repoRoot, "docs-snippets")).filter(
     (f) => !f.startsWith("fixtures/") && f !== "fixtures"
   );
+  const assetFiles = listFilesRecursive(path.join(repoRoot, "public/static/docs"));
   return {
     pageCount: docsFiles.length,
     snippetCount: snippetFiles.length,
+    assetCount: assetFiles.length,
   };
 }
 
 export function countSourceDocsAndSnippets(sourceRoot, mappings) {
   const docsMapping = mappings.find((m) => m.to === "src/content/docs");
   const snippetsMapping = mappings.find((m) => m.to === "docs-snippets");
+  const assetsMapping = mappings.find((m) => m.to === "public/static/docs");
   const docsFiles = docsMapping
-    ? listFilesRecursive(path.join(sourceRoot, docsMapping.from)).filter((f) => f.endsWith(".md"))
+    ? listFilesRecursive(
+        path.join(sourceRoot, docsMapping.from),
+        path.join(sourceRoot, docsMapping.from),
+        docsMapping.exclude || []
+      ).filter((f) => f.endsWith(".md"))
     : [];
   const snippetFiles = snippetsMapping
-    ? listFilesRecursive(path.join(sourceRoot, snippetsMapping.from)).filter(
-        (f) => !f.startsWith("fixtures/") && f !== "fixtures"
+    ? listFilesRecursive(
+        path.join(sourceRoot, snippetsMapping.from),
+        path.join(sourceRoot, snippetsMapping.from),
+        snippetsMapping.exclude || []
+      ).filter((f) => !f.startsWith("fixtures/") && f !== "fixtures")
+    : [];
+  const assetFiles = assetsMapping
+    ? listFilesRecursive(
+        path.join(sourceRoot, assetsMapping.from),
+        path.join(sourceRoot, assetsMapping.from),
+        assetsMapping.exclude || []
       )
     : [];
   return {
     pageCount: docsFiles.length,
     snippetCount: snippetFiles.length,
+    assetCount: assetFiles.length,
   };
 }
 
@@ -215,16 +242,17 @@ async function fetchGitHubArchive(sourceRepo, ref) {
   };
 }
 
-export function syncDirectory({ srcDir, destDir, clean, check }) {
+export function syncDirectory({ srcDir, destDir, clean, check, exclude = [], optional = false }) {
   const diffs = [];
   let copied = 0;
   let removed = 0;
 
-  if (!fs.existsSync(srcDir)) {
+  const srcExists = fs.existsSync(srcDir);
+  if (!srcExists && !optional) {
     throw new Error(`Canonical source directory does not exist: ${srcDir}`);
   }
 
-  const srcFiles = listFilesRecursive(srcDir);
+  const srcFiles = srcExists ? listFilesRecursive(srcDir, srcDir, exclude) : [];
   const srcSet = new Set(srcFiles);
   const destFiles = fs.existsSync(destDir) ? listFilesRecursive(destDir) : [];
 
@@ -380,6 +408,8 @@ export async function runSync(options = {}) {
           destDir: destPath,
           clean: mapping.clean !== false,
           check,
+          exclude: mapping.exclude || [],
+          optional: Boolean(mapping.optional),
         });
         totalCopied += res.copied;
         totalRemoved += res.removed;
@@ -402,6 +432,7 @@ export async function runSync(options = {}) {
       syncedAt: new Date().toISOString(),
       pageCount: counts.pageCount,
       snippetCount: counts.snippetCount,
+      assetCount: counts.assetCount,
     };
 
     if (check) {
@@ -417,13 +448,14 @@ export async function runSync(options = {}) {
           if (
             existingMeta.version !== meta.version ||
             existingMeta.pageCount !== meta.pageCount ||
-            existingMeta.snippetCount !== meta.snippetCount
+            existingMeta.snippetCount !== meta.snippetCount ||
+            (existingMeta.assetCount ?? 0) !== meta.assetCount
           ) {
             allDiffs.push({
               kind: "modified",
               path: metaPath,
               target: config.metaOutput || "src/data/docs-sync-meta.json",
-              detail: `meta mismatch (expected version=${meta.version}, pages=${meta.pageCount}, snippets=${meta.snippetCount})`,
+              detail: `meta mismatch (expected version=${meta.version}, pages=${meta.pageCount}, snippets=${meta.snippetCount}, assets=${meta.assetCount})`,
             });
           }
         } catch {
@@ -521,7 +553,7 @@ async function main() {
     if (result.ok) {
       if (!opts.quiet) {
         console.log(
-          `[docs:sync:check] OK — ${result.meta.pageCount} pages, ${result.meta.snippetCount} snippets in sync (ref=${result.meta.ref}, commit=${result.meta.sourceCommit}).`
+          `[docs:sync:check] OK — ${result.meta.pageCount} pages, ${result.meta.snippetCount} snippets, ${result.meta.assetCount} assets in sync (ref=${result.meta.ref}, commit=${result.meta.sourceCommit}).`
         );
       }
       return;
@@ -537,7 +569,7 @@ async function main() {
 
   if (!opts.quiet) {
     console.log(
-      `[docs:sync] Synced ${result.meta.pageCount} pages and ${result.meta.snippetCount} snippets ` +
+      `[docs:sync] Synced ${result.meta.pageCount} pages, ${result.meta.snippetCount} snippets, and ${result.meta.assetCount} assets ` +
         `(copied=${result.copied}, removed=${result.removed}, ref=${result.meta.ref}, commit=${result.meta.sourceCommit}).`
     );
   }

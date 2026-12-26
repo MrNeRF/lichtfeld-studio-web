@@ -9,6 +9,7 @@ import {
   docFileToRoute,
   extractFences,
   extractHeadings,
+  extractMarkdownImages,
   extractSnippetRegion,
   parseFenceMeta,
   parseFrontmatter,
@@ -18,6 +19,7 @@ import {
   validateCliBlock,
   validateConfigBlock,
   validateFrontmatter,
+  validateImages,
   validateLinksAndAnchors,
   validateMcpBlock,
   validatePluginToml,
@@ -821,5 +823,73 @@ describe("End-to-end verifyDocs + Pyright + Python AST", () => {
     ]);
     expect(errs).toHaveLength(1);
     expect(errs[0]).toContain("bad.py:1");
+  });
+});
+
+describe("Markdown image & visual asset verification gate", () => {
+  it("extracts images outside code fences and validates existence, alt text, extensions, size budget, and orphans", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lfs-verify-img-"));
+    try {
+      const assetsDir = path.join(tmp, "assets");
+      fs.mkdirSync(assetsDir, { recursive: true });
+      fs.writeFileSync(path.join(assetsDir, "workspace.webp"), Buffer.alloc(1024, 1));
+      fs.writeFileSync(path.join(assetsDir, "diagram.svg"), "<svg></svg>", "utf8");
+      fs.writeFileSync(path.join(assetsDir, "huge.png"), Buffer.alloc(410 * 1024, 2));
+      fs.writeFileSync(path.join(assetsDir, "unused.webp"), Buffer.alloc(512, 3));
+
+      const bodyNested = [
+        "![Workspace screenshot](../assets/workspace.webp)",
+        "```markdown",
+        "![Ignored inside fence](../assets/does-not-exist.webp)",
+        "```",
+      ].join("\n");
+      const bodyRoot = "![Lifecycle diagram](./assets/diagram.svg)\n";
+
+      expect(extractMarkdownImages(bodyNested)).toHaveLength(1);
+
+      const okRes = validateImages(
+        [
+          { relPath: "getting-started/index.md", body: bodyNested, bodyStartLine: 1 },
+          { relPath: "guide.md", body: bodyRoot, bodyStartLine: 1 },
+        ],
+        assetsDir
+      );
+      expect(okRes.errors).toEqual([]);
+      expect(okRes.imagesChecked).toBe(2);
+      expect(okRes.orphanedAssets).toEqual(["huge.png", "unused.webp"]);
+
+      const badRes = validateImages(
+        [
+          {
+            relPath: "workflows/test.md",
+            body: [
+              "![](../assets/workspace.webp)",
+              "![Missing](../assets/missing.webp)",
+              "![Oversized](../assets/huge.png)",
+              "![Bad ext](../assets/anim.gif)",
+            ].join("\n"),
+            bodyStartLine: 1,
+          },
+          {
+            relPath: "guide.md",
+            body: "![Wrong relative depth](../assets/diagram.svg)\n",
+            bodyStartLine: 1,
+          },
+        ],
+        assetsDir
+      );
+
+      expect(badRes.errors.some((e: string) => e.includes("non-empty descriptive alt text"))).toBe(
+        true
+      );
+      expect(badRes.errors.some((e: string) => e.includes("Missing image asset"))).toBe(true);
+      expect(badRes.errors.some((e: string) => e.includes("exceeds size budget"))).toBe(true);
+      expect(badRes.errors.some((e: string) => e.includes("Disallowed image extension"))).toBe(
+        true
+      );
+      expect(badRes.errors.some((e: string) => e.includes("wrong relative depth"))).toBe(true);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

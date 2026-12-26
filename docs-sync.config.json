@@ -9,7 +9,15 @@
       "from": "docs/site",
       "to": "src/content/docs",
       "type": "dir",
-      "clean": true
+      "clean": true,
+      "exclude": ["assets"]
+    },
+    {
+      "from": "docs/site/assets",
+      "to": "public/static/docs",
+      "type": "dir",
+      "clean": true,
+      "optional": true
     },
     {
       "from": "docs/snippets",

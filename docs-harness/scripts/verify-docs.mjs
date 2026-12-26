@@ -90,6 +90,9 @@ const MCP_DYNAMIC_SCHEMA_TOOLS = new Set([
   "camera_selection_start",
 ]);
 
+export const ALLOWED_IMAGE_EXTENSIONS = new Set([".webp", ".png", ".jpg", ".jpeg", ".svg"]);
+export const MAX_IMAGE_BYTES = 400 * 1024; // 400 KiB
+
 const KNOWN_SITE_ROUTES = new Set([
   "/",
   "/docs",
@@ -2542,6 +2545,141 @@ export function validateLinksAndAnchors(pages) {
   return { errors, linksChecked };
 }
 
+export function extractMarkdownImages(markdown, lineOffset = 0) {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const images = [];
+  let activeFence = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const stripped = rawLine.replace(/^(?:[ \t]*>[ \t]?)+/, "");
+
+    if (!activeFence) {
+      const openM = stripped.match(/^[ \t]*(`{3,}|~{3,})/);
+      if (openM) {
+        activeFence = { char: openM[1][0], len: openM[1].length };
+        continue;
+      }
+    } else {
+      const closeRe = new RegExp(`^[ \\t]*${activeFence.char}{${activeFence.len},}[ \\t]*$`);
+      if (closeRe.test(stripped)) {
+        activeFence = null;
+      }
+      continue;
+    }
+
+    const withoutCode = rawLine.replace(/`+[^`]*`+/g, (m) => " ".repeat(m.length));
+    const imgRe = /!\[((?:\\.|[^\]])*)\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/g;
+    let m;
+    while ((m = imgRe.exec(withoutCode)) !== null) {
+      images.push({
+        alt: m[1].replace(/\\([\[\]\\])/g, "$1"),
+        href: m[2].replace(/^<|>$/g, ""),
+        line: lineOffset + i + 1,
+      });
+    }
+  }
+  return images;
+}
+
+export function validateImages(pages, assetsDir, options = {}) {
+  const maxBytes = options.maxBytes ?? MAX_IMAGE_BYTES;
+  const errors = [];
+  const warnings = [];
+  const referencedAssets = new Set();
+  let imagesChecked = 0;
+
+  for (const page of pages) {
+    const images = extractMarkdownImages(page.body, page.bodyStartLine - 1);
+    const currentDir = page.relPath.includes("/") ? path.posix.dirname(page.relPath) : ".";
+
+    for (const { alt, href, line } of images) {
+      imagesChecked++;
+      const loc = `${page.relPath}:${line}`;
+
+      if (!alt || !alt.trim()) {
+        errors.push(`${loc}: Markdown image "${href}" must have non-empty descriptive alt text`);
+      }
+
+      if (
+        href.startsWith("http://") ||
+        href.startsWith("https://") ||
+        href.startsWith("data:")
+      ) {
+        continue;
+      }
+
+      const cleanHref = href.split(/[?#]/)[0];
+      let assetRel = null;
+
+      if (cleanHref.startsWith("/static/docs/")) {
+        assetRel = cleanHref.slice("/static/docs/".length);
+      } else {
+        const normalized = path.posix.normalize(path.posix.join(currentDir, cleanHref));
+        if (normalized.startsWith("assets/")) {
+          assetRel = normalized.slice("assets/".length);
+        } else if (/^(?:\.\.?\/)+assets\//.test(cleanHref)) {
+          errors.push(
+            `${loc}: Image "${href}" has wrong relative depth for "${page.relPath}" (resolved to "${normalized}"; expected "assets/<file>")`
+          );
+          continue;
+        } else {
+          errors.push(
+            `${loc}: Local docs image "${href}" must reference ./assets/<file> or ../assets/<file>`
+          );
+          continue;
+        }
+      }
+
+      if (!assetRel || assetRel.startsWith("/") || assetRel.includes("..")) {
+        errors.push(`${loc}: Invalid image asset path "${href}"`);
+        continue;
+      }
+
+      const ext = path.extname(assetRel).toLowerCase();
+      if (!ALLOWED_IMAGE_EXTENSIONS.has(ext)) {
+        errors.push(
+          `${loc}: Disallowed image extension "${ext || "<none>"}" for "${href}" (allowed: ${[...ALLOWED_IMAGE_EXTENSIONS].join(", ")})`
+        );
+        continue;
+      }
+
+      const assetAbs = path.join(assetsDir, assetRel);
+      if (!fs.existsSync(assetAbs) || !fs.statSync(assetAbs).isFile()) {
+        errors.push(`${loc}: Missing image asset "${href}" (expected at ${assetAbs})`);
+        continue;
+      }
+
+      const stat = fs.statSync(assetAbs);
+      if (stat.size === 0) {
+        errors.push(`${loc}: Image asset "${href}" is empty (0 bytes)`);
+        continue;
+      }
+      if (stat.size > maxBytes) {
+        const kb = (stat.size / 1024).toFixed(1);
+        const maxKb = (maxBytes / 1024).toFixed(0);
+        errors.push(
+          `${loc}: Image asset "${href}" exceeds size budget (${kb} KiB > ${maxKb} KiB)`
+        );
+      }
+
+      referencedAssets.add(assetRel);
+    }
+  }
+
+  const orphanedAssets = [];
+  if (assetsDir && fs.existsSync(assetsDir)) {
+    for (const rel of walkFiles(assetsDir)) {
+      if (!referencedAssets.has(rel)) {
+        orphanedAssets.push(rel);
+        warnings.push(`Orphaned docs asset not referenced by any doc: ${rel}`);
+      }
+    }
+  }
+
+  return { errors, warnings, imagesChecked, orphanedAssets };
+}
+
 // =============================================================================
 // 9. Python AST + Batch Pyright Verifiers
 // =============================================================================
@@ -2702,6 +2840,13 @@ export function verifyDocs(options = {}) {
   const manifestsDir = path.resolve(
     options.manifestsDir || path.join(repoRoot, "docs-harness/v0.5.5")
   );
+  const assetsDir = options.assetsDir
+    ? path.resolve(options.assetsDir)
+    : fs.existsSync(path.join(docsDir, "assets"))
+      ? path.join(docsDir, "assets")
+      : path.resolve(docsDir) === path.resolve(repoRoot, "src/content/docs")
+        ? path.join(repoRoot, "public/static/docs")
+        : path.join(docsDir, "assets");
   const pyrightConfigPath = path.resolve(
     options.pyrightConfigPath || path.join(repoRoot, "docs-harness/pyrightconfig.json")
   );
@@ -3040,6 +3185,11 @@ export function verifyDocs(options = {}) {
   const linkResult = validateLinksAndAnchors(pages);
   errors.push(...linkResult.errors);
 
+  // (k) Markdown images & visual assets
+  const imageResult = validateImages(pages, assetsDir);
+  errors.push(...imageResult.errors);
+  warnings.push(...imageResult.warnings);
+
   const checkedAt = new Date().toISOString();
   const report = {
     version: expectedVersion,
@@ -3048,18 +3198,22 @@ export function verifyDocs(options = {}) {
     docsDir,
     snippetsDir,
     manifestsDir,
+    assetsDir,
     summary: {
       pages: mdFiles.length,
       backedSnippets,
       inlineValidated,
       nonRunnable,
       linksChecked: linkResult.linksChecked,
+      imagesChecked: imageResult.imagesChecked,
       pythonFilesTypechecked: pyrightResult.filesAnalyzed,
       orphanedSnippets: orphanedSnippets.length,
+      orphanedAssets: imageResult.orphanedAssets.length,
       warnings: warnings.length,
       errors: errors.length,
     },
     orphanedSnippets,
+    orphanedAssets: imageResult.orphanedAssets,
     warnings,
     errors,
   };
@@ -3118,6 +3272,7 @@ function parseCliArgs(argv) {
     docsDir: null,
     snippetsDir: null,
     manifestsDir: null,
+    assetsDir: null,
     pyrightConfigPath: null,
     reportPath: path.join(DEFAULT_REPO_ROOT, "docs-harness/reports/tier1-report.json"),
     writeStatusPath: null,
@@ -3134,6 +3289,8 @@ function parseCliArgs(argv) {
     else if (arg.startsWith("--snippets-dir=")) opts.snippetsDir = arg.slice("--snippets-dir=".length);
     else if (arg === "--manifests-dir" && argv[i + 1]) opts.manifestsDir = argv[++i];
     else if (arg.startsWith("--manifests-dir=")) opts.manifestsDir = arg.slice("--manifests-dir=".length);
+    else if (arg === "--assets-dir" && argv[i + 1]) opts.assetsDir = argv[++i];
+    else if (arg.startsWith("--assets-dir=")) opts.assetsDir = arg.slice("--assets-dir=".length);
     else if (arg === "--pyright-config" && argv[i + 1]) opts.pyrightConfigPath = argv[++i];
     else if (arg.startsWith("--pyright-config=")) opts.pyrightConfigPath = arg.slice("--pyright-config=".length);
     else if (arg === "--report" && argv[i + 1]) opts.reportPath = argv[++i];
@@ -3169,6 +3326,7 @@ function main() {
         "  --docs-dir <path>         Directory containing Markdown docs (default: src/content/docs)",
         "  --snippets-dir <path>     Directory containing backed snippets (default: docs-snippets)",
         "  --manifests-dir <path>    Directory containing v0.5.5 manifests & stubs",
+        "  --assets-dir <path>       Directory containing synced/canonical docs visual assets",
         "  --pyright-config <path>   Path to pyrightconfig.json",
         "  --report <path>           Output JSON report path (default: docs-harness/reports/tier1-report.json)",
         "  --no-report               Do not write tier1-report.json",
@@ -3185,8 +3343,8 @@ function main() {
 
   console.log(
     `[docs:verify] pages=${s.pages} backed=${s.backedSnippets} inline=${s.inlineValidated} ` +
-      `nonRunnable=${s.nonRunnable} links=${s.linksChecked} pyrightFiles=${s.pythonFilesTypechecked} ` +
-      `warnings=${s.warnings} errors=${s.errors}`
+      `nonRunnable=${s.nonRunnable} links=${s.linksChecked} images=${s.imagesChecked} ` +
+      `pyrightFiles=${s.pythonFilesTypechecked} warnings=${s.warnings} errors=${s.errors}`
   );
 
   if (report.warnings.length > 0) {
@@ -3205,8 +3363,10 @@ function main() {
     return;
   }
 
-  if (opts.failOnOrphans && report.orphanedSnippets.length > 0) {
-    console.error(`[docs:verify] FAILED due to ${report.orphanedSnippets.length} orphaned snippet(s).`);
+  if (opts.failOnOrphans && (report.orphanedSnippets.length > 0 || report.orphanedAssets.length > 0)) {
+    console.error(
+      `[docs:verify] FAILED due to ${report.orphanedSnippets.length} orphaned snippet(s) and ${report.orphanedAssets.length} orphaned asset(s).`
+    );
     process.exitCode = 1;
     return;
   }

@@ -20,6 +20,83 @@ const REGION_START_RE =
   /^\s*(?:#|\/\/|\/\*|<!--)\s*region\s+([A-Za-z0-9_.:-]+)\s*(?:\*\/|-->)?\s*$/;
 const REGION_END_RE =
   /^\s*(?:#|\/\/|\/\*|<!--)\s*endregion(?:\s+([A-Za-z0-9_.:-]+))?\s*(?:\*\/|-->)?\s*$/;
+const DOC_ASSET_URL_RE = /^(?:\.\.?\/)+assets\/([A-Za-z0-9._/-]+)$/;
+
+/**
+ * Resolve the site base URL prefix matching astro.config.mjs so rewritten doc asset
+ * paths work identically on custom domains ("/") and fork subpaths ("/<repo>/").
+ * @param {string} [overrideBase]
+ * @returns {string}
+ */
+export function resolveBasePrefix(overrideBase) {
+  const override = overrideBase ?? process.env.BASE_PATH;
+  if (override) {
+    const withLead = override.startsWith("/") ? override : `/${override}`;
+    return withLead.endsWith("/") ? withLead : `${withLead}/`;
+  }
+
+  const repo = process.env.GITHUB_REPOSITORY;
+  if (repo) {
+    const name = repo.split("/")[1] ?? "";
+    return name.endsWith(".github.io") ? "/" : `/${name}/`;
+  }
+
+  return "/";
+}
+
+/**
+ * Rewrite a relative doc asset image URL (`../assets/<file>` or `./assets/<file>`)
+ * into `<basePrefix>static/docs/<file>`, rejecting any path traversal.
+ * Returns null if `url` is not a relative docs asset path.
+ * @param {string | null | undefined} url
+ * @param {string} basePrefix
+ * @param {string} fileLabel
+ * @returns {string | null}
+ */
+export function rewriteDocAssetUrl(url, basePrefix, fileLabel) {
+  if (!url || typeof url !== "string") return null;
+  const match = url.match(DOC_ASSET_URL_RE);
+  if (!match) return null;
+
+  const rel = match[1];
+  const segments = rel.split("/");
+  if (segments.some((seg) => seg === "" || seg === "." || seg === "..")) {
+    throw new Error(`Invalid doc asset path "${url}" in ${fileLabel}: path traversal is not allowed.`);
+  }
+  return `${basePrefix}static/docs/${rel}`;
+}
+
+/**
+ * Render a standalone documentation figure using the shared `.prose .article-figure` styling.
+ * @param {string} src
+ * @param {string} alt
+ * @param {string | null | undefined} title
+ * @returns {string}
+ */
+function renderFigureHtml(src, alt, title) {
+  const safeSrc = escapeHtml(src);
+  const safeAlt = escapeHtml(alt || "");
+  const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
+  const captionText = (alt || "").trim();
+  const captionHtml = captionText ? `<figcaption>${escapeHtml(captionText)}</figcaption>` : "";
+  return `<figure class="article-figure"><img src="${safeSrc}" alt="${safeAlt}"${titleAttr} loading="lazy" decoding="async" />${captionHtml}</figure>`;
+}
+
+/**
+ * Check if a paragraph node contains only a single image (ignoring whitespace-only text nodes).
+ * @param {any} node
+ * @returns {any | null}
+ */
+function getStandaloneImage(node) {
+  if (!node || node.type !== "paragraph" || !Array.isArray(node.children)) return null;
+  const meaningful = node.children.filter(
+    (child) => !(child && child.type === "text" && typeof child.value === "string" && child.value.trim() === ""),
+  );
+  if (meaningful.length === 1 && meaningful[0]?.type === "image") {
+    return meaningful[0];
+  }
+  return null;
+}
 
 /**
  * Parse key="value", key='value', or key=value pairs from a Markdown code fence info/meta string.
@@ -252,14 +329,17 @@ function renderHeaderHtml(meta) {
 }
 
 /**
- * Remark plugin that resolves `snippet="..."` executable code fences from `docs-snippets/`
- * and emits SSR-visible verification/execution metadata headers before highlighted code blocks.
+ * Remark plugin that resolves `snippet="..."` executable code fences from `docs-snippets/`,
+ * emits SSR-visible verification/execution metadata headers before highlighted code blocks,
+ * rewrites relative `../assets/...` / `./assets/...` image URLs to `<base>static/docs/...`,
+ * and wraps standalone doc images in semantic `.article-figure` elements.
  *
- * @param {{ snippetsDir?: string; version?: string }} [options]
+ * @param {{ snippetsDir?: string; version?: string; basePath?: string }} [options]
  */
 export default function remarkDocSnippets(options = {}) {
   const snippetsDir = path.resolve(options.snippetsDir ?? DEFAULT_SNIPPETS_DIR);
   const version = options.version ?? DOCS_VERSION;
+  const basePrefix = resolveBasePrefix(options.basePath);
 
   /**
    * @param {any} tree
@@ -276,6 +356,29 @@ export default function remarkDocSnippets(options = {}) {
 
       for (let i = 0; i < node.children.length; i += 1) {
         const child = node.children[i];
+
+        const standaloneImg = getStandaloneImage(child);
+        if (standaloneImg) {
+          const rewritten = rewriteDocAssetUrl(standaloneImg.url, basePrefix, fileLabel);
+          const isDocsFile = /[/\\](?:src[/\\]content[/\\]docs|docs[/\\]site)[/\\]/.test(fileLabel);
+          if (rewritten || isDocsFile) {
+            const finalSrc = rewritten ?? standaloneImg.url;
+            node.children[i] = {
+              type: "html",
+              value: renderFigureHtml(finalSrc, standaloneImg.alt ?? "", standaloneImg.title),
+            };
+          }
+          continue;
+        }
+
+        if (child && child.type === "image") {
+          const rewritten = rewriteDocAssetUrl(child.url, basePrefix, fileLabel);
+          if (rewritten) {
+            child.url = rewritten;
+          }
+          continue;
+        }
+
         if (child && child.type === "code") {
           const attrs = parseFenceMeta(child.meta);
           const hasSnippet = Boolean(attrs.snippet);

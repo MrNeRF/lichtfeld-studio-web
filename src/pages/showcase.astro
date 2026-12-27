@@ -17,6 +17,7 @@ import { SHOWCASE_SCENES, DEFAULT_SCENE_ID } from "@/constants/scenes";
 import type { ControlScheme, IdleAnimationType } from "@/constants/scenes";
 import { renderSceneAttributionHtml } from "@/script/showcase/runtime/renderSceneAttributionHtml";
 import { renderSceneDescriptionHtml } from "@/script/showcase/runtime/renderSceneDescriptionHtml";
+import { sceneDownloadSize } from "@/utils/sceneDownloadSize";
 
 // Base path for asset URLs
 const base = import.meta.env.BASE_URL;
@@ -83,6 +84,8 @@ const sceneDataMap = Object.fromEntries(
       previewSrc: s.previewImage
         ? `${base}static/${s.folderName}/${s.previewImage}`
         : `${base}static/${s.folderName}/preview.webp`,
+      mobilePreviewSrc: `${base}static/${s.folderName}/${s.mobilePreviewImage}`,
+      downloadSize: sceneDownloadSize(s.folderName),
     },
   ]),
 );
@@ -124,6 +127,9 @@ const defaultControlHints = getControlHints(defaultControlScheme);
               progressPosition="center"
               enablePoseCycling={false}
               idleAnimation={defaultIdleAnimation}
+              loadOnTapOnMobile={true}
+              mobilePreviewSrc={sceneDataMap[defaultScene.id].mobilePreviewSrc}
+              downloadSize={sceneDataMap[defaultScene.id].downloadSize}
               previewLoading="eager"
               previewFetchPriority="high"
             />
@@ -170,6 +176,9 @@ const defaultControlHints = getControlHints(defaultControlScheme);
               </div>
             </div>
           </div>
+
+          <!-- Phones: shown once a scene has replaced its still picture, which looks the same -->
+          <div class="showcase-player__touch-hint" id="touch-hint" role="status"></div>
 
           <!-- Control bar overlay (bottom of viewer) -->
           <div class="showcase-player__bar">
@@ -423,7 +432,11 @@ const defaultControlHints = getControlHints(defaultControlScheme);
 />
 
 <script>
+  import { SPLAT_EVT_FIRST_FRAME, SPLAT_EVT_LOAD_START } from "@/constants/splat-events";
   import { ANALYTICS_EVENTS, trackEvent } from "@/utils/analytics";
+
+  /** How long the touch hint stays when nobody touches the scene. */
+  const TOUCH_HINT_MS = 5000;
 
   /**
    * Showcase page interactivity.
@@ -442,6 +455,8 @@ const defaultControlHints = getControlHints(defaultControlScheme);
       documentFile?: string;
       skyboxImage?: string;
       previewSrc: string;
+      mobilePreviewSrc: string;
+      downloadSize: string;
     }
 
     interface ShowcasePageData {
@@ -604,6 +619,38 @@ const defaultControlHints = getControlHints(defaultControlScheme);
     }
 
     // =========================================================================
+    // Touch hint
+    // =========================================================================
+
+    /** After a tap has loaded a scene, says how to move in it until the first touch. */
+    function initTouchHint() {
+      const splatViewer = document.querySelector("astro-splat");
+      const touchHint = document.getElementById("touch-hint");
+
+      if (!splatViewer || !touchHint) return;
+
+      let hideTimeoutId: number | undefined;
+      const hideHint = () => {
+        window.clearTimeout(hideTimeoutId);
+        touchHint.classList.remove("is-visible");
+      };
+
+      splatViewer.addEventListener(SPLAT_EVT_LOAD_START, () => {
+        hideHint();
+        splatViewer.addEventListener(
+          SPLAT_EVT_FIRST_FRAME,
+          () => {
+            touchHint.textContent = "Drag to look around, pinch to zoom";
+            touchHint.classList.add("is-visible");
+            hideTimeoutId = window.setTimeout(hideHint, TOUCH_HINT_MS);
+          },
+          { once: true },
+        );
+      });
+      playerContainer?.addEventListener("pointerdown", hideHint);
+    }
+
+    // =========================================================================
     // Scene switching
     // =========================================================================
 
@@ -715,6 +762,8 @@ const defaultControlHints = getControlHints(defaultControlScheme);
             documentFile: sceneData.documentFile,
             skyboxImage: sceneData.skyboxImage,
             previewSrc: sceneData.previewSrc,
+            mobilePreviewSrc: sceneData.mobilePreviewSrc,
+            downloadSize: sceneData.downloadSize,
           },
           bubbles: true,
         });
@@ -803,6 +852,8 @@ const defaultControlHints = getControlHints(defaultControlScheme);
         loadScene(selectedSceneId, { updateHistory: false });
       }
     }
+
+    initTouchHint();
 
     // Resolve the requested scene immediately so the default scene copy does not flash.
     selectedSceneId = resolveSceneIdFromUrl();
@@ -1052,6 +1103,31 @@ const defaultControlHints = getControlHints(defaultControlScheme);
     display: block;
   }
 
+  .showcase-player__touch-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 5.25rem;
+    transform: translateX(-50%);
+    padding: 0.55rem 0.9rem;
+    border-radius: var(--rounded-lg);
+    background: rgba(20, 23, 28, 0.72);
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--transition-fast);
+  }
+
+  .showcase-player__touch-hint.is-visible {
+    opacity: 1;
+  }
+
+  .showcase-player__container[data-view="browse"] .showcase-player__touch-hint {
+    display: none;
+  }
+
   /* ============================================================================
    * Control Bar (bottom of viewer)
    * ============================================================================ */
@@ -1071,6 +1147,12 @@ const defaultControlHints = getControlHints(defaultControlScheme);
 
   .showcase-player__bar > * {
     pointer-events: auto;
+  }
+
+  /* On phones a scene waits behind its picture, so the buttons stay above that
+     overlay: another scene can be picked without loading this one first. */
+  .showcase-player__native-viewer:has(astro-splat[data-load-state]) ~ .showcase-player__bar {
+    z-index: 2;
   }
 
   /* Inline hints - tablet/desktop only */

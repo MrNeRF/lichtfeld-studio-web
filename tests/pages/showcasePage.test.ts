@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
+
+import { SHOWCASE_SCENES } from "@/constants/scenes";
 
 const showcasePageSource = readFileSync(resolve(process.cwd(), "src/pages/showcase.astro"), "utf8");
 
@@ -51,5 +53,22 @@ describe("live showcase page", () => {
     expect(showcasePageSource).toContain('class="section-head showcase-gallery__header"');
     expect(showcasePageSource).toContain('class="showcase-player__btn showcase-player__btn--browse showcase-player__btn--browse-secondary"');
     expect(showcasePageSource).toMatch(/@media \(max-width: 1199\.98px\) \{\s+\.showcase-gallery \{\s+display: none;/);
+  });
+
+  it("shows phones a still picture of every scene and loads the 3D scene only on a tap", () => {
+    expect(showcasePageSource).toContain("loadOnTapOnMobile={true}");
+    expect(showcasePageSource).toContain("mobilePreviewSrc: sceneData.mobilePreviewSrc,");
+    expect(showcasePageSource).toContain("downloadSize: sceneData.downloadSize,");
+
+    // Another scene can be picked before this one has loaded.
+    expect(showcasePageSource).toMatch(
+      /:has\(astro-splat\[data-load-state\]\) ~ \.showcase-player__bar \{\s+z-index: 2;/,
+    );
+
+    for (const scene of SHOWCASE_SCENES) {
+      const picture = resolve(process.cwd(), "public/static", scene.folderName, scene.mobilePreviewImage);
+
+      expect(statSync(picture).size).toBeLessThan(200_000);
+    }
   });
 });

@@ -382,6 +382,11 @@ export class SuperSplatViewer implements IDisposable {
 
     // Load assets asynchronously
     void this._asyncInit().catch((err: unknown) => {
+      // Replaced by another scene while loading: its canvas belongs to the next viewer.
+      if (this._disposed) {
+        return;
+      }
+
       const error = err instanceof Error ? err : new Error(String(err));
 
       console.warn('[SuperSplatViewer] Initialization failed:', error);
@@ -852,6 +857,10 @@ export class SuperSplatViewer implements IDisposable {
     // Initialize subsystems (async - loads PlayCanvas camera controls from CDN)
     await this._initSubsystems();
 
+    if (this._disposed) {
+      return;
+    }
+
     // Initialize splat
     this._initSplat(splatAsset);
 
@@ -997,6 +1006,10 @@ export class SuperSplatViewer implements IDisposable {
     }
 
     progress.onProgress = ({ percent, receivedBytes, totalBytes }) => {
+      if (this._disposed) {
+        return;
+      }
+
       // Emit on our event emitter
       this.events.emit('loading:progress', { percent, receivedBytes, totalBytes });
 
@@ -1021,6 +1034,11 @@ export class SuperSplatViewer implements IDisposable {
     this._app.assets.on('error', collectFailure);
     await new Promise<void>((resolve) => loader.load(() => resolve()));
     this._app?.assets?.off('error', collectFailure);
+
+    if (this._disposed) {
+      progress.dispose();
+      throw new Error('Viewer was disposed while loading');
+    }
 
     if (failedAssets.length > 0) {
       progress.dispose();

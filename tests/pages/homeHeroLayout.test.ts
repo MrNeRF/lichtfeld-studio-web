@@ -1,9 +1,10 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import { MOBILE_SPLAT_MEDIA_QUERY } from "@/constants/splat-viewer";
+import { sceneDownloadSize } from "@/utils/sceneDownloadSize";
 
 const readSource = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const homePageSource = readSource("src/pages/index.astro");
@@ -136,15 +137,8 @@ describe("homepage hero tablet layout", () => {
   });
 
   it("states the size of the scene a tap downloads", () => {
-    const sceneDirectory = resolve(process.cwd(), "public/static/botanics");
-    const sceneBytes = readdirSync(sceneDirectory)
-      .filter((file) => !file.startsWith("preview"))
-      .reduce((total, file) => total + statSync(resolve(sceneDirectory, file)).size, 0);
-    const viewerBytes = 460_000; // gzipped
-
-    expect(homePageSource).toContain(
-      `const HERO_SCENE_SIZE = "${Math.round((sceneBytes + viewerBytes) / 1_000_000)} MB";`,
-    );
+    expect(homePageSource).toContain('const HERO_SCENE_SIZE = sceneDownloadSize("botanics");');
+    expect(sceneDownloadSize("botanics")).toBe("14 MB");
   });
 
   it("reports scene loading in the hero chip instead of the viewer's own panel", () => {

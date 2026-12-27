@@ -86,6 +86,14 @@ export interface SceneConfig {
   previewImage?: string;
 
   /**
+   * Preview image for phones, relative to the scene folder.
+   *
+   * It stays sharp until the scene has rendered, so it must show the scene's
+   * first camera pose. A square capture lines up at every aspect ratio.
+   */
+  mobilePreviewImage: string;
+
+  /**
    * Optional linked scene credits.
    */
   credits?: SceneCredit[];
@@ -139,7 +147,7 @@ export interface SceneConfig {
  * 3. Add an entry to this array
  *
  * Required files in each scene folder:
- * - legacy scenes: document.json, meta.json, preview.webp, and texture atlases
+ * - legacy scenes: document.json, meta.json, preview.webp, preview-phone.webp, and texture atlases
  * - bundled scenes: index.sog, settings.json, and an optional skybox image
  */
 export const SHOWCASE_SCENES: SceneConfig[] = [
@@ -149,6 +157,7 @@ export const SHOWCASE_SCENES: SceneConfig[] = [
     description: "Gaussian splat capture of the artist studio of Florent Maussion.",
     folderName: "artist-studio",
     previewImage: "preview.webp",
+    mobilePreviewImage: "preview-phone.webp",
     credits: [
       {
         name: "Jerome Boccon-Gibod",
@@ -167,6 +176,7 @@ export const SHOWCASE_SCENES: SceneConfig[] = [
       "Nessundet Bridge in Ringsaker, in the former Hedmark county of Norway, captured in winter during renovation work with a DJI Matrice 4 Enterprise.\n\nThis steel truss bridge links Helgøya in Mjøsa to the mainland and opened on 23 November 1957 after construction began in 1952.",
     folderName: "nessundet-bru",
     previewImage: "preview.webp",
+    mobilePreviewImage: "preview-phone.webp",
     credits: [
       {
         name: "Alos Engineering",
@@ -192,6 +202,7 @@ export const SHOWCASE_SCENES: SceneConfig[] = [
       "Photogrammetry capture of the America House at the Botanical Garden in Kiel, Germany. Shot with Sony A7R2 and Zeiss Batis 18mm lens.",
     folderName: "botanics",
     previewImage: "preview.webp",
+    mobilePreviewImage: "preview-phone.webp",
     credits: [
       {
         name: "Simon Bethke",

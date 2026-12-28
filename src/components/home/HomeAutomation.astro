@@ -1,0 +1,167 @@
+---
+import { getCollection } from "astro:content";
+import { Code } from "astro:components";
+import SectionKicker from "@/components/home/SectionKicker.astro";
+import { ANALYTICS_EVENTS } from "@/utils/analytics";
+
+interface Props {
+  /** Base-aware URLs of the plugin registry and the plugin docs. */
+  pluginsHref: string;
+  docsHref: string;
+}
+
+const { pluginsHref, docsHref } = Astro.props;
+
+const plugins = await getCollection("plugins");
+
+const pluginExamples = [
+  { name: "SpaceMouse", text: "Fly through scenes with a 3Dconnexion SpaceMouse" },
+  { name: "Measurement", text: "Measure distances in a scene" },
+  { name: "Looking Glass Viewer", text: "View splats on a holographic display" },
+  { name: "SuperSplat", text: "Upload finished scenes to SuperSplat" },
+];
+
+/** From the soft delete example in the plugin guide (src/content/docs/guide.md). */
+const snippet = `import lichtfeld as lf
+
+scene = lf.get_scene()
+
+for node in scene.get_nodes():
+    splats = node.splat_data()
+    if splats is None:
+        continue
+
+    # Hide nearly transparent splats
+    opacity = splats.get_opacity()
+    splats.soft_delete(opacity < 0.1)
+
+scene.notify_changed()`;
+---
+
+<section class="home-automation" id="automation" aria-labelledby="automation-heading">
+  <div class="container content-frame">
+    <div class="home-automation__copy">
+      <SectionKicker label="Plugins and automation" anchor="automation" anchorLabel="Link to automation section" />
+      <h2 id="automation-heading" class="section-title section-title--display">Automate with Python</h2>
+      <p class="section-intro__lead">
+        Add tools and panels with Python plugins. Run batch jobs from the command line, or control the app through MCP.
+      </p>
+      <dl class="home-automation__plugins">
+        {
+          pluginExamples.map((plugin) => (
+            <div>
+              <dt>{plugin.name}</dt>
+              <dd>{plugin.text}</dd>
+            </div>
+          ))
+        }
+      </dl>
+      <a
+        class="section-link"
+        href={pluginsHref}
+        data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+        data-analytics-prop-placement="home_automation"
+        data-analytics-prop-target="plugins"
+      >
+        Browse all {plugins.length} plugins
+      </a>
+    </div>
+    <figure class="home-automation__code">
+      <Code code={snippet} lang="python" theme="github-dark-default" />
+      <figcaption>
+        Hides nearly transparent splats in every model of the scene.
+        <a href={docsHref}>Plugin docs</a>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .home-automation {
+    scroll-margin-top: var(--nav-height);
+  }
+
+  .home-automation .container {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 1.5rem var(--section-space);
+    padding-block: var(--section-space);
+    border-block: 1px solid var(--color-border-subtle);
+  }
+
+  .home-automation__copy .section-intro__lead {
+    margin-top: 1rem;
+  }
+
+  .home-automation__copy .section-link {
+    margin-top: 0.6rem;
+  }
+
+  .home-automation__code {
+    margin: 0;
+    min-width: 0;
+  }
+
+  /* Shiki sets its own background inline */
+  .home-automation__code :global(pre) {
+    overflow-x: auto;
+    margin: 0;
+    padding: clamp(1.1rem, 2.6vw, 2rem);
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--rounded-xl);
+    background-color: var(--color-code-bg) !important;
+    font-family: var(--font-mono);
+    font-size: clamp(0.82rem, 1.2vw, 0.95rem);
+    line-height: 1.55;
+  }
+
+  .home-automation__code :global(pre:focus-visible) {
+    outline: 2px solid var(--color-primary-link);
+    outline-offset: 2px;
+  }
+
+  .home-automation__code figcaption {
+    margin-top: 0.8rem;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+
+  .home-automation__code figcaption a {
+    color: var(--color-primary-link);
+    font-weight: 600;
+  }
+
+  .home-automation__plugins {
+    margin: 1.3rem 0 0;
+  }
+
+  .home-automation__plugins div {
+    padding-block: 0.52rem;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .home-automation__plugins div:last-child {
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .home-automation__plugins dt {
+    color: var(--color-heading);
+    font-weight: 700;
+    line-height: 1.45;
+  }
+
+  .home-automation__plugins dd {
+    margin: 0;
+    color: var(--color-body);
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 991.98px) {
+    .home-automation .container {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

@@ -2,8 +2,8 @@
 /**
  * FaqList.astro
  *
- * Visible question list in two flat columns, plus the matching FAQPage
- * structured data. Use it once per page.
+ * Render questions and matching FAQPage structured data from the same list.
+ * Use once per page. The compact layout opens the first answer by default.
  */
 export interface FaqItem {
   question: string;
@@ -15,9 +15,10 @@ export interface FaqItem {
 
 interface Props {
   items: FaqItem[];
+  collapsible?: boolean;
 }
 
-const { items } = Astro.props;
+const { items, collapsible = false } = Astro.props;
 
 const faqSchema = {
   "@context": "https://schema.org",
@@ -30,19 +31,77 @@ const faqSchema = {
 };
 ---
 
-<dl class="faq-grid">
-  {
-    items.map((item) => (
-      <div class="faq-item">
-        <dt class="faq-item__question">{item.question}</dt>
-        {item.answerHtml ? (
-          <dd class="faq-item__answer" set:html={item.answerHtml} />
-        ) : (
-          <dd class="faq-item__answer">{item.answer}</dd>
-        )}
-      </div>
-    ))
-  }
-</dl>
+{
+  collapsible ? (
+    <div class="faq-disclosures">
+      {items.map((item, index) => (
+        <details open={index === 0}>
+          <summary class="faq-item__question">
+            {item.question}
+            <i class="bi bi-plus-lg" aria-hidden="true" />
+            <i class="bi bi-dash-lg" aria-hidden="true" />
+          </summary>
+          {item.answerHtml ? (
+            <p class="faq-item__answer" set:html={item.answerHtml} />
+          ) : (
+            <p class="faq-item__answer">{item.answer}</p>
+          )}
+        </details>
+      ))}
+    </div>
+  ) : (
+    <dl class="faq-grid">
+      {items.map((item) => (
+        <div class="faq-item">
+          <dt class="faq-item__question">{item.question}</dt>
+          {item.answerHtml ? (
+            <dd class="faq-item__answer" set:html={item.answerHtml} />
+          ) : (
+            <dd class="faq-item__answer">{item.answer}</dd>
+          )}
+        </div>
+      ))}
+    </dl>
+  )
+}
 
 <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
+
+<style>
+  .faq-disclosures {
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  details {
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding-block: 1rem;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary:hover,
+  summary i {
+    color: var(--color-primary-link);
+  }
+
+  details[open] .bi-plus-lg,
+  details:not([open]) .bi-dash-lg {
+    display: none;
+  }
+
+  .faq-disclosures .faq-item__answer {
+    margin: 0 0 1.1rem;
+    max-width: 65ch;
+  }
+</style>

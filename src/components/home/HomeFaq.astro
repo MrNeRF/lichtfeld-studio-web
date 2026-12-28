@@ -1,0 +1,76 @@
+---
+import FaqList, { type FaqItem } from "@/components/FaqList.astro";
+import SectionKicker from "@/components/home/SectionKicker.astro";
+import { SOFTWARE_APP } from "@/config/site.config";
+import { withBase } from "@/utils/navigation";
+
+const base = import.meta.env.BASE_URL;
+const { price, releaseLine } = SOFTWARE_APP.offers;
+
+const questions: FaqItem[] = [
+  {
+    question: "What is 3D Gaussian splatting (3DGS)?",
+    answer:
+      "3D Gaussian splatting turns overlapping photos or video frames into a 3D scene. Each splat is a soft, colored shape. As you move through the scene, your GPU blends the splats to show you the view from each new angle in real time.",
+  },
+  {
+    question: "Can I create a scene from a phone video?",
+    answer:
+      "Yes. Walk around a still subject and keep it in view as you film. Drop the video into LichtFeld Studio to track the camera and train the scene. You can also use fisheye and 360° footage.",
+  },
+  {
+    question: "Can I edit existing splats and remove floaters?",
+    answer:
+      "Yes. Open a PLY, SOG or SPZ file, brush over the stray splats and press Delete. For harder selections, use the depth box to protect the background. Press Ctrl+Z to undo.",
+  },
+  {
+    question: "Does LichtFeld Studio support LiDAR and 4D splats?",
+    answer:
+      "Yes. You can import Tersus MVP-S1 LiDAR captures and use the measured geometry during training. For moving scenes, train a 4D splat from synchronized footage recorded by multiple cameras.",
+  },
+  {
+    question: "Which graphics card do I need?",
+    answer:
+      "The Windows binaries require an NVIDIA RTX 20 series GPU or newer. If you build from source on Windows or Linux, you can also use a GTX 16 series GPU. We recommend at least 8 GB of video memory.",
+  },
+  {
+    question: "Is LichtFeld Studio free?",
+    answer: `You can build LichtFeld Studio from source for free on Windows and Linux under the GPLv3 license. The ready-to-run Windows binaries start at $${price}. One payment covers all ${releaseLine} releases.`,
+  },
+];
+---
+
+<section class="home-faq" id="faq" aria-labelledby="faq-heading">
+  <div class="container content-frame">
+    <header>
+      <SectionKicker label="Getting started" anchor="faq" anchorLabel="Link to frequently asked questions" />
+      <h2 class="section-title section-title--display" id="faq-heading">Frequently asked questions</h2>
+      <a class="section-link" href={withBase(base, "/docs/")}>Browse the docs</a>
+    </header>
+    <FaqList items={questions} collapsible />
+  </div>
+</section>
+
+<style>
+  .home-faq {
+    border-top: 1px solid var(--color-border-subtle);
+    scroll-margin-top: var(--nav-height);
+  }
+
+  .home-faq .container {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 1rem var(--section-space);
+    padding-block: var(--section-space);
+  }
+
+  .section-link {
+    margin-top: 0.75rem;
+  }
+
+  @media (max-width: 991.98px) {
+    .home-faq .container {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

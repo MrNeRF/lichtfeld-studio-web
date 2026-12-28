@@ -13,34 +13,12 @@ const editorSource = readSource("src/components/home/HomeEditor.astro");
 const shareSource = readSource("src/components/home/HomeShare.astro");
 const downloadSource = readSource("src/pages/download.astro");
 
-describe("homepage hero tablet layout", () => {
-  it("keeps the hero compact across tablet and phone breakpoints", () => {
-    expect(homePageSource).toContain("min-height: clamp(345px, 46vh, 600px);");
-    expect(homePageSource).toContain("@media (min-width: 768px)");
-    expect(homePageSource).toContain("@media (min-width: 992px) and (max-height: 840px)");
-    expect(homePageSource).toContain("min-height: min(470px, calc(100svh - var(--nav-height) - 1.4rem));");
-    expect(homePageSource).toContain(
-      ".hero__content .container {\n      max-width: 72rem;\n      --hero-tablet-stack-width: 27rem;\n      --hero-tablet-cue-width: 10.75rem;",
-    );
-    expect(homePageSource).toContain(
-      ".hero__stack {\n      width: min(100%, var(--hero-tablet-stack-width));\n      max-width: min(100%, var(--hero-tablet-stack-width));",
-    );
-    expect(homePageSource).toContain(
-      "@media (max-width: 991.98px) {\n    .hero__actions {\n      gap: 0.5rem;\n    }\n\n    .hero__release-actions {\n      grid-template-columns: 1fr;\n      max-width: none;",
-    );
-    expect(homePageSource).toContain(
-      "@media (min-width: 992px) {\n    .hero__actions {\n      gap: 0.5rem;\n    }\n\n    .hero__release-actions {\n      grid-template-columns: 1fr;\n      max-width: none;",
-    );
-    expect(homePageSource).toContain(
-      ".hero__release-actions {\n      grid-template-columns: 1fr;\n      max-width: none;",
-    );
-    expect(homePageSource).not.toContain("min-height: min(710px, calc(100svh - var(--nav-height) + 1rem));");
-    expect(homePageSource).toContain(".hero__stack {\n      width: min(100%, 24rem);");
-    expect(homePageSource).toContain(".hero__scene-cue {\n      position: static;\n      width: min(100%, 24rem);");
-    expect(homePageSource).toContain("@media (max-width: 575.98px)");
-    expect(homePageSource).not.toContain("min-height: min(645px, calc(100svh - var(--nav-height) + 0.5rem));");
-    expect(homePageSource).toContain(".hero__stack {\n      width: 100%;");
-    expect(homePageSource).toContain(".hero__scene-cue {\n      width: 100%;\n      max-width: 100%;");
+describe("homepage and purchase navigation", () => {
+  it("gives the scene its own space above the headline on phones", () => {
+    const mobile = homePageSource.slice(homePageSource.indexOf("@media (max-width: 767.98px)"));
+    expect(homePageSource.indexOf('class="hero__splat"')).toBeLessThan(homePageSource.indexOf('class="hero__content'));
+    expect(mobile).toMatch(/\.hero__splat\s*\{[^}]*position: relative;[^}]*height: clamp\(/);
+    expect(mobile).toMatch(/\.hero__actions\s*\{[^}]*display: grid;/);
   });
 
   it("uses the Meihogen timelapse assets in the workflow section", () => {
@@ -78,7 +56,8 @@ describe("homepage hero tablet layout", () => {
   it("sends links to sections that moved to their new pages", () => {
     expect(homePageSource).toContain('"#specs": "/download/#specs"');
     expect(readSource("src/components/download/Specs.astro")).toContain('id="specs"');
-    expect(homePageSource).toContain('"#about-3dgs": "/what-is-gaussian-splatting/"');
+    expect(workflowSource).toContain('id="about-3dgs"');
+    expect(workflowSource).toContain('withBase(base, "/what-is-gaussian-splatting/")');
     expect(existsSync(resolve(process.cwd(), "src/pages/what-is-gaussian-splatting.astro"))).toBe(true);
     expect(homePageSource).toContain('"#whats-new": "/blog/"');
     expect(homePageSource).toContain('"#community": "/contribute/"');
@@ -105,11 +84,24 @@ describe("homepage hero tablet layout", () => {
     expect(editorSource).toContain("ArrowUp: index - 1");
   });
 
-  it("shows the price on the Windows card and leads to the download page", () => {
-    expect(homePageSource).toContain("From {windowsPrice}");
-    expect(homePageSource).toContain("const windowsPrice = `$${SOFTWARE_APP.offers.price}`;");
+  it("keeps the purchase link outside the collapsible navigation on every page", () => {
+    const header = readSource("src/components/Header.astro");
+    expect(readSource("src/layouts/Layout.astro")).toContain("<Header");
+    expect(header).toMatch(/<\/nav>\s*<BuyWindows[^>]*variant="nav"/);
+    expect(header).toMatch(/\.site-header\s*\{[^}]*position: fixed;/);
+    expect(readSource("src/components/NavMenu.astro")).toContain('withBase(base, "/download/")');
+  });
+
+  it("links paid builds directly to signup and keeps the free source option available", () => {
+    const buy = readSource("src/components/BuyWindows.astro");
+    expect(buy).toContain("Buy Windows build");
+    expect(buy).toContain("href={LICHTFELD_SIGNUP_URL}");
+    expect(buy).toContain("from ${SOFTWARE_APP.offers.price}");
+    expect(homePageSource).toMatch(/<BuyWindows[^>]*placement="home_hero"[^>]*showPrice/);
     expect(homePageSource).toContain("href={ROUTES.download}");
-    expect(downloadSource).toContain("href={LICHTFELD_SIGNUP_URL}");
+    expect(downloadSource).toContain('<BuyWindows placement="download_options"');
+    expect(downloadSource).toContain("href={GITHUB_REPO_URL}");
+    expect(readSource("src/pages/gaussian-splat-editor.astro")).toContain('<BuyWindows placement="editor_hero"');
   });
 
   it("says that the web space comes with a paid portal account", () => {
@@ -133,7 +125,7 @@ describe("homepage hero tablet layout", () => {
 
     // CSS cannot read the constant, so the literal condition has to match it.
     expect(splatSource).toContain(`@media ${MOBILE_SPLAT_MEDIA_QUERY} {`);
-    expect(homePageSource).toContain(`@media ${MOBILE_SPLAT_MEDIA_QUERY} {`);
+    expect(homePageSource).toContain("window.matchMedia(MOBILE_SPLAT_MEDIA_QUERY)");
   });
 
   it("states the size of the scene a tap downloads", () => {

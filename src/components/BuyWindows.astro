@@ -1,0 +1,71 @@
+---
+import { SOFTWARE_APP } from "@/config/site.config";
+import { LICHTFELD_SIGNUP_URL } from "@/constants/project";
+
+interface Props {
+  placement: string;
+  variant?: "nav" | "hero" | "standard";
+  showPrice?: boolean;
+}
+
+const { placement, variant = "standard", showPrice = false } = Astro.props;
+---
+
+<a
+  class:list={["action-btn", "action-btn--primary", "buy-windows", `buy-windows--${variant}`]}
+  href={LICHTFELD_SIGNUP_URL}
+  data-analytics-outbound="lichtfeld_portal"
+  data-analytics-placement={placement}
+>
+  <i class="bi bi-windows" aria-hidden="true"></i>
+  <span>Buy Windows build</span>
+  {showPrice && <span class="buy-windows__price">from ${SOFTWARE_APP.offers.price}</span>}
+</a>
+
+<style>
+  .buy-windows {
+    gap: 0.6rem;
+    letter-spacing: -0.01em;
+  }
+
+  .buy-windows__price {
+    font-weight: 500;
+  }
+
+  .buy-windows--nav {
+    flex-shrink: 0;
+    padding-inline: 1.05rem;
+    font-size: 0.92rem;
+  }
+
+  .buy-windows--hero {
+    min-height: 3.15rem;
+    color: #101820;
+    background: #fff;
+  }
+
+  .buy-windows--hero:hover {
+    color: #101820;
+    background: #e7edff;
+  }
+
+  .buy-windows--hero .buy-windows__price {
+    color: #434e60;
+  }
+
+  @media (max-width: 575.98px) {
+    .buy-windows--nav {
+      font-size: 0.82rem;
+      padding-inline: 0.78rem;
+    }
+
+    .buy-windows--nav i {
+      display: none;
+    }
+
+    .buy-windows:not(.buy-windows--nav) {
+      padding-inline: 0.85rem;
+      font-size: 0.93rem;
+    }
+  }
+</style>

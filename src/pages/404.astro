@@ -6,10 +6,11 @@ import { GITHUB_REPO_URL } from "@/constants/project";
 const base = import.meta.env.BASE_URL;
 
 const links = [
-  { label: "Docs", href: withBase(base, "/docs") },
-  { label: "Plugins", href: withBase(base, "/plugins") },
-  { label: "Blog", href: withBase(base, "/blog") },
-  { label: "Gallery", href: withBase(base, "/showcase") },
+  { label: "Downloads", href: withBase(base, "/download/") },
+  { label: "Docs", href: withBase(base, "/docs/") },
+  { label: "Plugins", href: withBase(base, "/plugins/") },
+  { label: "Blog", href: withBase(base, "/blog/") },
+  { label: "Gallery", href: withBase(base, "/showcase/") },
 ];
 ---
 
@@ -18,11 +19,8 @@ const links = [
     <div class="container content-frame px-4">
       <div class="shell shell--spacious notfound__inner">
         <p class="kicker">Error 404</p>
-        <p class="notfound__code">404</p>
-        <h1 class="page-hero__title notfound__title">This page went off-frame</h1>
-        <p class="page-hero__lead notfound__lead">
-          The page you were looking for doesn't exist or may have moved. Let's get you back to a scene that renders.
-        </p>
+        <h1 class="page-hero__title notfound__title">Page not found</h1>
+        <p class="page-hero__lead notfound__lead">This page may have moved. Try one of the links below.</p>
 
         <div class="notfound__actions">
           <a class="action-btn action-btn--primary" href={base}>Back to home</a>
@@ -49,20 +47,6 @@ const links = [
 
   .notfound__inner {
     max-width: 46rem;
-  }
-
-  .notfound__code {
-    margin: 0.4rem 0 0.6rem;
-    font-family: var(--font-display);
-    font-size: clamp(4.5rem, 14vw, 8rem);
-    font-weight: 700;
-    line-height: 0.9;
-    letter-spacing: -0.05em;
-    color: var(--color-heading);
-    background: linear-gradient(135deg, var(--color-primary-link), var(--color-accent-warm));
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
   }
 
   .notfound__title {

@@ -14,14 +14,7 @@
  * - https://ogp.me/
  */
 
-import {
-  REPO_OWNER,
-  TWITTER_HANDLE,
-  GITHUB_PROFILE_URL,
-  GITHUB_REPO_URL,
-  DISCORD_URL,
-  LATEST_RELEASE,
-} from "@/constants/project";
+import { TWITTER_HANDLE, YOUTUBE_CHANNEL_URL, GITHUB_REPO_URL, DISCORD_URL, LATEST_RELEASE } from "@/constants/project";
 
 // ============================================================================
 // Site Identity
@@ -40,11 +33,9 @@ export const SITE = {
   /** Primary tagline / slogan */
   tagline: "Open-Source 3D Gaussian Splatting Studio for Training, Editing, Plugins, and MCP",
 
-  /** Default meta description for pages without a custom description.
-   * Keywords ("3D Gaussian Splatting", "3DGS") lead, and it stays near
-   * Google's ~160-character snippet limit. */
+  /** Default description for the homepage and software listing. */
   description:
-    "Free, open-source 3D Gaussian Splatting (3DGS) software. Train, edit, and render Gaussian Splats locally on your GPU — Python plugins, MCP, Windows & Linux.",
+    "Train, edit and render 3D Gaussian splats from photos or video with LichtFeld Studio. Open-source Gaussian splatting software for Windows and Linux on NVIDIA GPUs.",
 
   /** Production site URL (without trailing slash) */
   url: "https://lichtfeld.io",
@@ -56,7 +47,7 @@ export const SITE = {
   twitterHandle: TWITTER_HANDLE,
 
   /** Author name for meta tags */
-  author: REPO_OWNER,
+  author: "LichtFeld Studio",
 
   /** Theme color for browser chrome and PWA */
   themeColor: "#1a1a2e",
@@ -103,17 +94,12 @@ export const SOFTWARE_APP = {
   name: "LichtFeld Studio",
 
   /** Application category from schema.org */
-  applicationCategory: "DeveloperApplication",
+  applicationCategory: "MultimediaApplication",
 
   /** Supported operating systems */
   operatingSystem: ["Windows", "Linux"],
 
-  /**
-   * Software version placeholder.
-   * Note: The actual version is fetched dynamically from GitHub releases/tags
-   * at build time via `getLatestVersion()` in the Seo.astro component.
-   * This value is used as a fallback if the API call fails.
-   */
+  /** Keep the structured listing in step with the release offered on the site. */
   softwareVersion: LATEST_RELEASE.version,
 
   /**
@@ -128,8 +114,8 @@ export const SOFTWARE_APP = {
     releaseLine: "v0.5.x",
   },
 
-  /** Download/source URL */
-  downloadUrl: GITHUB_REPO_URL,
+  /** Base-relative URL for the two installation options. */
+  downloadUrl: "/download/",
 
   /** Screenshot for rich results */
   screenshot: "/static/editor/hero-2400.webp",
@@ -166,16 +152,16 @@ export const SOFTWARE_APP = {
  */
 export const ORGANIZATION = {
   /** Organization/author name */
-  name: REPO_OWNER,
+  name: SITE.name,
 
-  /** Organization URL (GitHub profile as primary presence) */
-  url: GITHUB_PROFILE_URL,
+  /** Official project website. */
+  url: SITE.url,
 
   /** Logo path (relative to site root) */
   logoPath: "/static/favicon.svg",
 
   /** Social/authority links for entity verification */
-  sameAs: [GITHUB_REPO_URL, DISCORD_URL, GITHUB_PROFILE_URL],
+  sameAs: [GITHUB_REPO_URL, DISCORD_URL, YOUTUBE_CHANNEL_URL],
 } as const;
 
 // ============================================================================
@@ -258,8 +244,9 @@ export const DOCS_VERSION = "0.5.5";
 export const DOCS_SECTIONS: readonly DocsSectionMeta[] = [
   {
     id: "getting-started",
-    title: "Getting Started",
-    description: "Install LichtFeld Studio, verify your GPU environment, and work with .licht projects and splat formats.",
+    title: "Installation and setup",
+    description:
+      "Install LichtFeld Studio, verify your GPU environment, and work with .licht projects and splat formats.",
     order: 1,
   },
   {
@@ -306,6 +293,10 @@ export interface SeoProps {
 
   /** Content keywords for structured data and article tags */
   keywords?: string[];
+
+  /** Visible article byline and structured article type. */
+  author?: string;
+  articleType?: "BlogPosting" | "TechArticle";
 
   /** Article section/category */
   section?: string;

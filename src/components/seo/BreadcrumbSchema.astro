@@ -57,7 +57,7 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
   // Always start with Home
   breadcrumbs.push({
     name: NAVIGATION["/"] || "Home",
-    url: "/",
+    url: import.meta.env.BASE_URL,
   });
 
   // Skip if we're on the homepage
@@ -87,7 +87,7 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 
     breadcrumbs.push({
       name,
-      url: breadcrumbPath,
+      url: `${baseUrl}${breadcrumbPath.slice(1)}`,
     });
   }
 

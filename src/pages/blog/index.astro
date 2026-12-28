@@ -15,20 +15,17 @@ const posts = (await getCollection("blog"))
   .filter((post) => !post.data.draft)
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 
-const seoTitle = "LichtFeld Studio Blog";
+const seoTitle = "Blog and Release Notes";
 const seoDescription =
   "Read LichtFeld Studio release notes, project updates, and technical writeups about 3D Gaussian Splatting workflows, plugins, and the application.";
 ---
 
 <Layout title={seoTitle} description={seoDescription}>
   <section class="blog-page">
-    <div class="container content-frame px-4 py-5">
+    <div class="container content-frame page-frame">
       <header class="shell blog-hero">
-        <p class="kicker">LichtFeld Studio</p>
         <h1 class="page-hero__title">Blog</h1>
-        <p class="page-hero__lead">
-          Release notes, engineering deep dives, and project updates from the LichtFeld Studio project.
-        </p>
+        <p class="page-hero__lead">Release notes, engineering articles and project news.</p>
       </header>
 
       <div class="blog-list">

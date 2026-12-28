@@ -9,6 +9,7 @@
 
 .prose {
   color: var(--color-body);
+  overflow-wrap: anywhere;
   min-width: 0;
   max-width: 100%;
 }
@@ -30,8 +31,8 @@
 
 .prose h2 {
   font-size: clamp(1.7rem, 2.6vw, 2.1rem);
-  line-height: 1.1;
-  margin-top: 2.5rem;
+  line-height: 1.16;
+  margin-top: 2.2rem;
   margin-bottom: 0.75rem;
 }
 
@@ -55,7 +56,7 @@
 .prose li {
   color: var(--color-body);
   font-size: var(--prose-body-size, 1rem);
-  line-height: 1.75;
+  line-height: 1.68;
 }
 
 .prose p {

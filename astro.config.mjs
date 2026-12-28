@@ -14,6 +14,7 @@ export default defineConfig({
 
   markdown: {
     remarkPlugins: [remarkDocSnippets],
+    shikiConfig: { theme: "github-dark-default" },
   },
 
   // Derive site/base automatically when building on GitHub Actions so forks

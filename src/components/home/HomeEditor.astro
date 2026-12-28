@@ -27,7 +27,7 @@ const tools = SELECTION_TOOLS.map((tool) => ({
   ...(tool.title === "Brush" && {
     name: "step-select",
     alt: "A boulder in a Gaussian Splat painted red with the brush selection",
-    text: "Paint over the splats you want gone. They turn red.",
+    text: "The brush selection is shown in red.",
   }),
 }));
 
@@ -63,12 +63,12 @@ const features = [
     <header class="section-intro home-editor__head">
       <div>
         <SectionKicker label="Splat editor" anchor="editor" anchorLabel="Link to splat editor section" />
-        <h2 id="editor-heading" class="section-title section-title--display">Clean up any Gaussian Splat</h2>
+        <h2 id="editor-heading" class="section-title section-title--display">Clean up a splat</h2>
       </div>
       <div>
         <p class="section-intro__lead">
-          Open a PLY, SOG or SPZ from any app, select what you don't want and press Delete. Try the eight selection
-          tools here.
+          Open a PLY, SOG or SPZ from any app. Preview the eight selection tools below, or use the brush example to
+          remove the boulder.
         </p>
         <div class="section-intro__actions">
           <a
@@ -78,11 +78,11 @@ const features = [
             data-analytics-prop-placement="home_editor"
             data-analytics-prop-target="splat_editor"
           >
-            Open the editor guide
+            Editor guide
           </a>
           <YouTubeLink
             href={EDITING_PLAYLIST_URL}
-            label="Editing series, 7 videos"
+            label="7 video tutorials"
             analyticsPlacement="home_editor"
             analyticsTarget="youtube_editing_playlist"
           />
@@ -273,6 +273,15 @@ const features = [
       });
     });
 
+    // Only claim the advertised shortcuts while focus is in the brush demo.
+    section.querySelector(".home-editor__stage")?.addEventListener("keydown", (event) => {
+      if (!(event instanceof KeyboardEvent) || !deleteButton || current !== 0 || event.altKey || event.shiftKey) return;
+      const undo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z";
+      if (!undo && event.key !== "Delete") return;
+      event.preventDefault();
+      if (undo === (deleteButton.getAttribute("aria-pressed") === "true")) deleteButton.click();
+    });
+
     deleteButton?.addEventListener("click", () => {
       const isDeleted = deleteButton.getAttribute("aria-pressed") !== "true";
       deleteButton.setAttribute("aria-pressed", String(isDeleted));
@@ -287,18 +296,13 @@ const features = [
   .home-editor {
     position: relative;
     overflow: hidden;
-    margin-top: clamp(1rem, 2.5vw, 2rem);
     scroll-margin-top: var(--nav-height);
     background: #020202; /* The screenshots' own background, so their edges disappear */
     color: var(--color-body);
   }
 
   .home-editor .container {
-    padding-block: clamp(3rem, 6vw, 5rem);
-  }
-
-  .home-editor__head .section-title {
-    max-width: 11ch;
+    padding-block: var(--section-space);
   }
 
   .home-editor__stage {
@@ -348,12 +352,10 @@ const features = [
     outline-offset: -2px;
   }
 
-  /* The stage runs past the content column to the edge of the window */
+  /* Keep the tool rail and the before/after view together on short screens. */
   .home-editor__screen {
     position: relative;
-    aspect-ratio: 16 / 10;
-    max-height: 43rem;
-    margin-right: calc((min(100vw, var(--content-frame-max)) - 100vw) / 2 - 1.5rem);
+    height: clamp(26rem, 38vw, 33rem);
   }
 
   .home-editor__panel {
@@ -452,7 +454,7 @@ const features = [
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 2rem 1.8rem;
-    margin: 2.6rem 0 0;
+    margin: 1.8rem 0 0;
     padding: 0;
     list-style: none;
   }
@@ -508,10 +510,6 @@ const features = [
 
   /* Below desktop the stage spans the window and the tools become a grid under it */
   @media (max-width: 991.98px) {
-    .home-editor__head .section-title {
-      max-width: none;
-    }
-
     .home-editor__stage {
       grid-template-columns: minmax(0, 1fr);
       margin-top: 1.6rem;
@@ -521,8 +519,8 @@ const features = [
       order: -1;
       display: grid;
       aspect-ratio: auto;
-      max-height: none;
-      margin-inline: -1.5rem;
+      height: auto;
+      margin-inline: calc(-1 * var(--page-gutter));
     }
 
     .home-editor__panel {
@@ -549,7 +547,7 @@ const features = [
       justify-content: space-between;
       min-height: 6.6rem;
       align-content: center;
-      padding-inline: 1.5rem;
+      padding-inline: var(--page-gutter);
     }
 
     .home-editor__tools {

@@ -61,7 +61,7 @@ const breadcrumbs: BreadcrumbItem[] = [
   { name: "Docs", url: withBase(base, "/docs/") },
 ];
 
-if (sectionLandingSlug && sectionTitle.toLowerCase() !== entry.data.title.toLowerCase()) {
+if (sectionLandingSlug && sectionLandingSlug !== entry.slug) {
   breadcrumbs.push({
     name: sectionTitle,
     url: withBase(base, `/docs/${sectionLandingSlug}/`),

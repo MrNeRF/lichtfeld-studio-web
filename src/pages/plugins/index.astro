@@ -8,132 +8,90 @@ const base = import.meta.env.BASE_URL;
 const plugins = await getPluginRegistry();
 const pluginDocsHref = withBase(base, "/docs/guide/");
 
-const seoTitle = "Plugins";
+const seoTitle = "Python Plugins for Gaussian Splatting";
 const seoDescription =
   "Browse the LichtFeld Studio plugin registry: Python plugins for training workflows, scene tools, VR viewing, measurement, and automation.";
 ---
 
 <Layout title={seoTitle} description={seoDescription}>
-  <section class="plugins-page">
-    <div class="container content-frame px-4 py-5">
-      <div class="shell plugins-shell--hero">
-        <p class="kicker">Plugin registry</p>
-        <h1 class="page-hero__title plugins-title">Python plugins for LichtFeld Studio</h1>
-        <p class="page-hero__lead plugins-lead">
-          The plugin registry turns LichtFeld Studio into an extensible desktop platform. Install compatible plugins,
-          keep dependencies isolated per plugin, and extend the app with panels, operators, tools, overlays, and
-          workflow-specific capabilities.
-        </p>
-
-        <div class="plugins-stats">
-          <div class="stat-block">
-            <strong>Install in-app</strong>
-            <span>Plugins are meant to be discovered and installed through the marketplace.</span>
-          </div>
-          <div class="stat-block">
-            <strong>Compatibility-aware</strong>
-            <span>Registry versions can be matched against LichtFeld and plugin API versions.</span>
-          </div>
-          <div class="stat-block">
-            <strong>Plugin-local deps</strong>
-            <span>Each plugin can carry its own Python dependencies without polluting the host.</span>
-          </div>
-          <div class="stat-block">
-            <strong>Panels, operators, tools</strong>
-            <span>Extend the UI, workflow logic, scene tools, and automation surface.</span>
-          </div>
-        </div>
+  <div class="container content-frame page-frame">
+    <header class="shell">
+      <h1 class="page-hero__title">Python plugins</h1>
+      <p class="page-hero__lead mt-3">
+        Find a tool for your workflow, then install it from the marketplace in LichtFeld Studio.
+        <a href={pluginDocsHref}>Plugin guide</a>
+      </p>
+      <div class="plugin-search" hidden>
+        <label for="plugin-search" class="visually-hidden">Search plugins by name, author or keyword</label>
+        <input type="search" class="search-input" id="plugin-search" placeholder="Search plugins" autocomplete="off" />
+        <span role="status" id="plugin-count">{plugins.length} plugins</span>
       </div>
+    </header>
 
-      <div class="shell mt-4">
-        <div class="section-head">
-          <div>
-            <p class="kicker mb-2">Registry-backed listing</p>
-            <h2 class="section-title mb-2">Browse the current plugin catalog</h2>
-            <p class="section-copy mb-0">
-              These entries are seeded from the LichtFeld Studio plugin ecosystem and structured around the real
-              registry contract used by the application.
-            </p>
-          </div>
-          <a href={pluginDocsHref} class="section-link">Plugin docs</a>
-        </div>
-
-        <div class="plugins-grid mt-4">
-          {plugins.map((plugin) => <PluginCard plugin={plugin} />)}
-        </div>
-      </div>
-    </div>
-  </section>
+    <section class="plugins-grid" aria-label="Plugin catalog">
+      {plugins.map((plugin) => <PluginCard plugin={plugin} />)}
+    </section>
+  </div>
 </Layout>
 
+<script>
+  const searchBar = document.querySelector<HTMLElement>(".plugin-search");
+  const search = searchBar?.querySelector<HTMLInputElement>("#plugin-search");
+  const count = document.querySelector("#plugin-count");
+  if (searchBar && search && count) {
+    const plugins = Array.from(document.querySelectorAll<HTMLElement>(".plugin-card"), (card) => ({
+      card,
+      text: card.textContent.toLowerCase(),
+    }));
+
+    const filterPlugins = () => {
+      const words = search.value.toLowerCase().trim().split(/\s+/);
+      let matches = 0;
+      for (const { card, text } of plugins) {
+        card.hidden = !words.every((word) => text.includes(word));
+        if (!card.hidden) matches++;
+      }
+      count.textContent = matches ? `${matches} plugin${matches === 1 ? "" : "s"}` : "No matching plugins";
+    };
+
+    searchBar.hidden = false;
+    search.addEventListener("input", filterPlugins);
+    filterPlugins();
+  }
+</script>
+
 <style>
-  .plugins-page {
-    background: var(--page-bg);
+  .plugin-search {
+    margin-top: 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    color: var(--color-muted);
+    font-size: 0.9rem;
   }
 
-  .plugins-shell--hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    gap: 2.8rem;
-    align-items: start;
-  }
-
-  .plugins-shell--hero > .kicker,
-  .plugins-shell--hero > .plugins-title,
-  .plugins-shell--hero > .plugins-lead {
-    grid-column: 1;
-  }
-
-  .plugins-title {
-    margin: 0 0 0.9rem;
-    max-width: 16ch;
-  }
-
-  .plugins-lead {
-    max-width: 42rem;
-  }
-
-  .plugins-stats {
-    grid-column: 2;
-    grid-row: 1 / span 3;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.4rem;
-    margin-top: 0;
+  .plugin-search input {
+    flex: 1 1 14rem;
+    max-width: 32rem;
+    min-width: 0;
   }
 
   .plugins-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.5rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--card-gap);
   }
 
   @media (max-width: 991.98px) {
-    .plugins-shell--hero {
-      grid-template-columns: 1fr;
-      gap: 2rem;
-    }
-
-    .plugins-title,
-    .plugins-lead,
-    .plugins-stats {
-      grid-column: 1;
-    }
-
-    .plugins-stats {
-      grid-row: auto;
-      margin-top: 0.25rem;
-    }
-
-    .plugins-stats,
     .plugins-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  @media (max-width: 575.98px) {
-    .plugins-title {
-      max-width: 13ch;
+  @media (max-width: 767.98px) {
+    .plugins-grid {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

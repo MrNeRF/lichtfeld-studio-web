@@ -6,28 +6,30 @@
  * splats, floater cleanup, cropping, scaling and alignment, file formats, and
  * the editing tutorial series. Screenshots are stills from those videos.
  */
+import BuyWindows from "@/components/BuyWindows.astro";
+import { SOFTWARE_APP } from "@/config/site.config";
 import Layout from "@/layouts/Layout.astro";
 import Screenshot from "@/components/Screenshot.astro";
 import VideoFacade from "@/components/VideoFacade.astro";
 import { ANALYTICS_EVENTS } from "@/utils/analytics";
 import { withBase } from "@/utils/navigation";
 import { SELECTION_TOOLS } from "@/constants/editor-tools";
-import { EDITING_PLAYLIST_URL, GITHUB_REPO_URL, LICHTFELD_PORTAL_URL } from "@/constants/project";
+import { EDITING_PLAYLIST_URL, GITHUB_REPO_URL, LICHTFELD_SIGNUP_URL } from "@/constants/project";
 
 const base = import.meta.env.BASE_URL;
 const downloadHref = withBase(base, "/download/");
 const siteUrl = new URL(base, Astro.site).href;
 const shot = (name: string) => `static/editor/${name}`;
 
-const seoTitle = "Free Gaussian Splat Editor: Delete, Crop and Clean Up Splats";
+const seoTitle = "Gaussian Splat Editor for PLY, SOG and SPZ";
 const seoDescription =
-  "Edit Gaussian Splats in LichtFeld Studio: open PLY, SOG or SPZ files, select and delete splats, remove floaters, crop, align and export. Free and open source.";
+  "Edit Gaussian Splats in LichtFeld Studio: open PLY, SOG or SPZ files, select and delete splats, remove floaters, crop, align and export. Free source code for Windows and Linux.";
 
 const heroFacts = [
   { value: "8 selection tools", label: "Brush, rectangle, polygon, lasso, ring, color, box and sphere" },
   { value: "Floater cleanup", label: "Histogram and depth selection for large, transparent Gaussians" },
   { value: "Opens 10 formats", label: "PLY, SOG, SSOG, SPZ, GLB, RAD, USD, ASOG, TRiGS and LCC2" },
-  { value: "Free and open source", label: "GPLv3, for Windows and Linux with an NVIDIA GPU" },
+  { value: "Free source code", label: "GPLv3, for Windows and Linux with an NVIDIA GPU" },
 ];
 
 const quickSteps = [
@@ -267,14 +269,13 @@ const faqItems: FaqItem[] = [
   },
   {
     question: "Is LichtFeld Studio an alternative to SuperSplat or Postshot?",
-    answer:
-      "Yes. SuperSplat runs in the browser and Postshot is a desktop app for training and editing. LichtFeld Studio is a native, open-source desktop app (GPLv3) that trains, edits and exports splats in one place, with Python plugins and MCP for automation. You can build it from source for free; the prebuilt Windows binary is available through the LichtFeld portal for a minimum contribution of $30.",
-    answerHtml: `Yes. SuperSplat runs in the browser and Postshot is a desktop app for training and editing. LichtFeld Studio is a native, open-source desktop app (GPLv3) that trains, edits and exports splats in one place, with Python plugins and MCP for automation. You can <a href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer">build it from source</a> for free; the prebuilt Windows binary is available through the <a href="${LICHTFELD_PORTAL_URL}" target="_blank" rel="noopener noreferrer">LichtFeld portal</a> for a minimum contribution of $30.`,
+    answer: `Yes. SuperSplat runs in the browser and Postshot is a desktop app for training and editing. LichtFeld Studio is a native, open-source desktop app (GPLv3) that trains, edits and exports splats in one place, with Python plugins and MCP for automation. You can build it from source for free. Get the Windows binaries from the LichtFeld portal starting at $${SOFTWARE_APP.offers.price}.`,
+    answerHtml: `Yes. SuperSplat runs in the browser and Postshot is a desktop app for training and editing. LichtFeld Studio is a native, open-source desktop app (GPLv3) that trains, edits and exports splats in one place, with Python plugins and MCP for automation. You can <a href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer">build it from source</a> for free. Get the Windows binaries from the <a href="${LICHTFELD_SIGNUP_URL}" target="_blank" rel="noopener noreferrer">LichtFeld portal</a> starting at $${SOFTWARE_APP.offers.price}.`,
   },
   {
     question: "What do I need to run the editor?",
     answer:
-      "Windows or Linux and an NVIDIA GPU with compute capability 7.5 or newer (GTX 16 and RTX 20 series and later). Editing uses the same CUDA renderer as training.",
+      "The Windows binaries require an NVIDIA RTX 20 series GPU or newer. If you build from source on Windows or Linux, you can also use a GTX 16 series GPU.",
   },
   {
     question: "How do I share an edited splat on the web?",
@@ -330,23 +331,14 @@ const tutorialSchema = {
     <div class="container content-frame px-4">
       <header class="shell shell--spacious editor-hero">
         <div class="editor-hero__copy">
-          <p class="kicker">Gaussian Splat Editor</p>
-          <h1 class="page-hero__title editor-hero__title">Edit Gaussian Splats on your own GPU</h1>
+          <p class="kicker">LichtFeld Studio</p>
+          <h1 class="page-hero__title editor-hero__title">Edit Gaussian splats on your GPU</h1>
           <p class="page-hero__lead">
-            Open a PLY, SOG or SPZ file, select the splats you don't want, delete them and export a clean scene.
-            LichtFeld Studio is a free, open-source Gaussian Splat editor for Windows and Linux, with the trainer built
-            in.
+            Open a PLY, SOG or SPZ file, remove stray splats and export a clean scene.
+            <a href={downloadHref}>Compare Windows and Linux options</a>.
           </p>
           <div class="editor-hero__actions">
-            <a
-              class="action-btn action-btn--primary"
-              href={downloadHref}
-              data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
-              data-analytics-prop-placement="editor_hero"
-              data-analytics-prop-target="download"
-            >
-              Get the app
-            </a>
+            <BuyWindows placement="editor_hero" showPrice />
             <a
               class="action-btn action-btn--secondary"
               href={EDITING_PLAYLIST_URL}
@@ -356,10 +348,26 @@ const tutorialSchema = {
               data-analytics-prop-placement="editor_hero"
               data-analytics-prop-target="youtube_editing_playlist"
             >
-              Watch the editing series
+              Video tutorials
             </a>
           </div>
         </div>
+
+        <figure class="editor-figure editor-figure--hero">
+          <Screenshot
+            class="editor-figure__image"
+            src={shot("hero")}
+            widths={[1280, 2400]}
+            width={2400}
+            height={1172}
+            sizes="(max-width: 991px) 100vw, 620px"
+            alt="LichtFeld Studio with a crop box around a boulder; the area outside the box is shown in gray"
+            eager
+          />
+          <figcaption class="editor-figure__caption">
+            The box isolates the boulder and dims the rest of the scene.
+          </figcaption>
+        </figure>
 
         <ul class="editor-hero__facts" aria-label="Editor at a glance">
           {
@@ -372,22 +380,6 @@ const tutorialSchema = {
           }
         </ul>
       </header>
-
-      <figure class="editor-figure editor-figure--hero">
-        <Screenshot
-          class="editor-figure__image"
-          src={shot("hero")}
-          widths={[1280, 2400]}
-          width={2400}
-          height={1172}
-          sizes="(max-width: 1240px) 100vw, 1180px"
-          alt="LichtFeld Studio with a crop box around a boulder; the area outside the box is shown in gray"
-          eager
-        />
-        <figcaption class="editor-figure__caption">
-          A crop box isolating a boulder. Everything outside it is dimmed until you apply the crop.
-        </figcaption>
-      </figure>
 
       <section id="delete-splats" class="shell editor-section" aria-labelledby="delete-splats-heading">
         <div class="section-head">
@@ -728,15 +720,7 @@ const tutorialSchema = {
           </p>
         </div>
         <div class="editor-cta__actions">
-          <a
-            class="action-btn action-btn--primary"
-            href={downloadHref}
-            data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
-            data-analytics-prop-placement="editor_footer_cta"
-            data-analytics-prop-target="download"
-          >
-            Get the app
-          </a>
+          <BuyWindows placement="editor_footer_cta" />
           <a
             class="action-btn action-btn--secondary"
             href={GITHUB_REPO_URL}
@@ -764,27 +748,28 @@ const tutorialSchema = {
 
   .editor-hero {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-    gap: clamp(1.8rem, 4vw, 3rem);
-    align-items: end;
-    padding-top: clamp(2.5rem, 6vw, 4.5rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: clamp(1.25rem, 3vw, 2.5rem);
+    align-items: center;
+    padding-top: clamp(2rem, 4vw, 3.5rem);
   }
 
   .editor-hero__title {
     margin: 0 0 1rem;
-    max-width: 14ch;
+    max-width: 19ch;
   }
 
   .editor-hero__actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
-    margin-top: 1.6rem;
+    margin-top: 1.25rem;
   }
 
   .editor-hero__facts {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1.4rem;
     margin: 0;
     padding: 0;
@@ -860,7 +845,7 @@ const tutorialSchema = {
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.08em;
-    color: var(--color-primary);
+    color: var(--color-primary-link);
   }
 
   .editor-step__title {
@@ -1042,6 +1027,7 @@ const tutorialSchema = {
       align-items: start;
     }
 
+    .editor-hero__facts,
     .editor-tools,
     .editor-videos {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1073,14 +1059,13 @@ const tutorialSchema = {
   }
 
   @media (max-width: 575.98px) {
-    .editor-hero__facts,
     .editor-tools,
     .editor-videos,
     .editor-keys {
       grid-template-columns: 1fr;
     }
 
-    .editor-hero__actions .action-btn {
+    .editor-hero__actions :global(.action-btn) {
       flex: 1 1 100%;
     }
   }

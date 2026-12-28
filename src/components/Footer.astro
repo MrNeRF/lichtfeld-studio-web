@@ -8,7 +8,13 @@
 import lichtFeldLogo from "../assets/lichtfeld-logo.svg";
 import lichtFeldLogoWhite from "../assets/lichtfeld-logo-white.svg";
 import { withBase } from "@/utils/navigation";
-import { GITHUB_REPO_URL, DISCORD_URL, LICHTFELD_PORTAL_URL, YOUTUBE_CHANNEL_URL } from "@/constants/project";
+import {
+  GITHUB_REPO_URL,
+  DISCORD_URL,
+  LICHTFELD_PORTAL_URL,
+  LICHTFELD_SIGNUP_URL,
+  YOUTUBE_CHANNEL_URL,
+} from "@/constants/project";
 
 const base = import.meta.env.BASE_URL;
 const launchYear = 2025;
@@ -24,7 +30,8 @@ const columns: Array<{ heading: string; links: FooterLink[] }> = [
   {
     heading: "Product",
     links: [
-      { label: "Get the app", href: withBase(base, "/download/") },
+      { label: "Buy Windows build", href: LICHTFELD_SIGNUP_URL, outbound: "lichtfeld_portal" },
+      { label: "Downloads", href: withBase(base, "/download/") },
       { label: "Splat editor", href: withBase(base, "/gaussian-splat-editor/") },
       { label: "Gallery", href: withBase(base, "/showcase/") },
       { label: "Member sign-in", href: LICHTFELD_PORTAL_URL, outbound: "lichtfeld_portal" },
@@ -33,7 +40,8 @@ const columns: Array<{ heading: string; links: FooterLink[] }> = [
   {
     heading: "Resources",
     links: [
-      { label: "What is 3DGS?", href: withBase(base, "/what-is-gaussian-splatting/") },
+      { label: "Gaussian splatting guide", href: withBase(base, "/what-is-gaussian-splatting/") },
+      { label: "FAQ", href: withBase(base, "/#faq") },
       { label: "Docs", href: withBase(base, "/docs/") },
       { label: "Plugins", href: withBase(base, "/plugins/") },
       { label: "Blog", href: withBase(base, "/blog/") },
@@ -65,7 +73,7 @@ const columns: Array<{ heading: string; links: FooterLink[] }> = [
           />
         </a>
         <p class="site-footer__tagline">
-          Open-source 3D Gaussian Splatting — train, edit, and render photorealistic scenes on your own GPU.
+          Open-source Gaussian splatting for Windows and Linux. Train, edit and render on your own GPU.
         </p>
       </div>
 
@@ -104,8 +112,8 @@ const columns: Array<{ heading: string; links: FooterLink[] }> = [
 
 <style>
   .site-footer {
-    margin-top: 2rem;
-    padding: 2.75rem 0 2.25rem;
+    margin-top: 1rem;
+    padding: 2.25rem 0 1.5rem;
     border-top: 1px solid var(--color-border-subtle);
   }
 
@@ -122,7 +130,7 @@ const columns: Array<{ heading: string; links: FooterLink[] }> = [
   }
 
   .site-footer__logo {
-    height: 22px;
+    height: 18px;
     opacity: 0.85;
     transition: opacity var(--transition-fast);
   }
@@ -179,10 +187,15 @@ const columns: Array<{ heading: string; links: FooterLink[] }> = [
 
   .site-footer__col a {
     color: var(--color-body);
-    font-size: 0.95rem;
-    font-weight: 600;
+    font-size: 0.92rem;
+    font-weight: 500;
     text-decoration: none;
     transition: color var(--transition-fast);
+  }
+
+  .site-footer__col:first-child li:first-child a {
+    color: var(--color-primary-link);
+    font-weight: 700;
   }
 
   .site-footer__col a:hover {
@@ -194,7 +207,7 @@ const columns: Array<{ heading: string; links: FooterLink[] }> = [
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.4rem 1rem;
-    margin-top: 2.5rem;
+    margin-top: 1.75rem;
     padding-top: 1.5rem;
     border-top: 1px solid var(--color-border-subtle);
   }
@@ -210,7 +223,7 @@ const columns: Array<{ heading: string; links: FooterLink[] }> = [
   @media (max-width: 767.98px) {
     .site-footer__top {
       grid-template-columns: 1fr;
-      gap: 2rem;
+      gap: 1.5rem;
     }
 
     .site-footer__heading {
@@ -229,9 +242,19 @@ const columns: Array<{ heading: string; links: FooterLink[] }> = [
   }
 
   @media (max-width: 575.98px) {
+    .site-footer__col:last-child {
+      grid-column: 1 / -1;
+    }
+
+    .site-footer__col:last-child ul,
     .site-footer__nav {
-      grid-template-columns: 1fr 1fr;
-      gap: 1.75rem 1.5rem;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 1rem;
+    }
+
+    .site-footer__nav {
+      gap: 1rem;
     }
   }
 </style>

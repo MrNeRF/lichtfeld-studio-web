@@ -7,8 +7,8 @@
  * to facilitate future migration to Tailwind CSS.
  */
 :root {
-  --font-body: "Manrope", "Segoe UI", sans-serif;
-  --font-display: "Space Grotesk", "Manrope", "Segoe UI", sans-serif;
+  --font-body: "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  --font-display: var(--font-body);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
   /* ===========================
@@ -60,13 +60,13 @@
   --color-accent: #1d4ed8;
   --color-accent-warm: #b45309;
   --color-body-strong: #344054; /* emphasized body copy (hero leads, summaries) */
-  --color-success: #198754;
+  --color-success: #156b43;
   --color-code-bg: #1e293b;
   --color-code-fg: #f8fafc;
-  --color-primary-link: #1457ff;
+  --color-primary-link: #104ee2;
   --color-primary-link-hover: #0f46d3;
   --color-heading: #101828;
-  --color-body: #475467;
+  --color-body: #424d5c;
   --color-muted: #5b6474; /* darkened from #667085 for AA contrast on cream */
   --color-border-subtle: rgba(15, 23, 42, 0.09);
   --color-border-hover: rgba(20, 87, 255, 0.24);
@@ -78,7 +78,7 @@
   --color-background: rgba(255, 255, 255, 0.82);
   --background-hover: rgba(15, 23, 42, 0.04);
   --dropdown-background: rgba(255, 255, 255, 0.9);
-  --body-background: #fbf8f2;
+  --body-background: #faf9f4;
 
   /* Surface tokens (flat editorial: hairline rules, no glass) */
   --surface-border: rgba(15, 23, 42, 0.08);
@@ -94,8 +94,8 @@
   --card-shadow-hover: none;
   --card-radius: 0.9rem;
   --card-hover-lift: 0px;
-  --card-padding: 1.8rem;
-  --card-padding-compact: 1.55rem;
+  --card-padding: clamp(1.1rem, 2.2vw, 1.5rem);
+  --card-padding-compact: 1.1rem;
   --card-gap: 1rem;
 
   /* Glass surfaces (frosted panels, pills, toggles) */
@@ -113,7 +113,11 @@
   --radius-pill: 999px;
 
   /* Layout */
-  --nav-height: 60px;
+  --nav-height: 4rem;
+  --page-gutter: 1.5rem;
+  --section-space: clamp(2.25rem, 5vw, 4rem);
+  --button-bg: #1457ee;
+  --button-hover: #0f46c8;
   --nav-padding-x: 16px;
   --container-padding: 1rem;
   --content-frame-max: 1180px;
@@ -129,9 +133,9 @@
 
   /* Theme-aware surface tokens (light defaults; overridden in [data-theme="dark"]) */
   color-scheme: light;
-  --header-bg: rgba(251, 248, 242, 0.72);
-  --nav-hover-bg: rgba(255, 255, 255, 0.56);
-  --color-kicker: #9a5d26;
+  --header-bg: rgba(250, 249, 244, 0.96);
+  --nav-hover-bg: rgba(var(--ink-rgb), 0.05);
+  --color-kicker: #865123;
   --color-kicker-line: rgba(154, 93, 38, 0.42);
   --code-inline-bg: rgba(15, 23, 42, 0.06);
   --color-icon-github: #24292f;
@@ -189,7 +193,7 @@
   --dropdown-shadow: 0 20px 38px rgba(0, 0, 0, 0.55);
   --section-bg-alt: #16181e;
 
-  --header-bg: rgba(16, 18, 22, 0.72);
+  --header-bg: rgba(16, 18, 22, 0.96);
   --nav-hover-bg: rgba(255, 255, 255, 0.07);
   --color-kicker: #e0a061;
   --color-kicker-line: rgba(224, 160, 97, 0.45);
@@ -967,22 +971,28 @@
  * Global Section Styling
  * =========================== */
 
-/**
- * Section spacing for visual separation.
- * Overrides Bootstrap's py-5 with adjusted padding.
- */
-section > .container.py-5,
-section.py-5 > .container {
-  padding-top: 3.5rem !important;
-  padding-bottom: 3.5rem !important;
+/* The outer gutter also lines up the header, viewer controls and footer. */
+@media (max-width: 767.98px) {
+  :root {
+    --nav-height: 3.75rem;
+    --page-gutter: clamp(1rem, 5.5vw, 1.5rem);
+  }
 }
 
-@media (min-width: 768px) {
-  section > .container.py-5,
-  section.py-5 > .container {
-    padding-top: 4.5rem !important;
-    padding-bottom: 4.5rem !important;
-  }
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1001;
+  padding: 0.75rem 1rem;
+  background: var(--card-bg);
+  color: var(--color-primary-link);
+  border-radius: var(--rounded-lg);
+  transform: translateY(-150%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
 }
 
 /* ===========================
@@ -998,29 +1008,23 @@ section.py-5 > .container {
   font-family: var(--font-display);
   font-size: 0.74rem;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-}
-
-.kicker::before {
-  content: "";
-  width: 1.35rem;
-  height: 1px;
-  background: var(--color-kicker-line);
 }
 
 .section-title {
   margin: 0;
   color: var(--color-heading);
-  font-size: clamp(1.9rem, 3vw, 2.7rem);
-  line-height: 1.02;
+  font-size: clamp(1.65rem, 2.7vw, 2.25rem);
+  letter-spacing: -0.035em;
+  line-height: 1.1;
 }
 
 /* The larger headline that opens a full-width homepage section */
 .section-title--display {
-  font-size: clamp(2.15rem, 5vw, 3.75rem);
-  line-height: 1;
-  letter-spacing: -0.035em;
+  font-size: clamp(1.9rem, 3.6vw, 2.85rem);
+  line-height: 1.06;
+  letter-spacing: -0.04em;
   text-wrap: balance;
 }
 
@@ -1028,7 +1032,7 @@ section.py-5 > .container {
   margin: 0;
   color: var(--color-body);
   font-size: 1.03rem;
-  line-height: 1.75;
+  line-height: 1.6;
   max-width: 50rem;
 }
 
@@ -1037,17 +1041,12 @@ section.py-5 > .container {
   align-items: center;
   gap: 0.55rem;
   min-height: 2.75rem;
-  padding: 0.7rem 1.05rem;
-  border-radius: 999px;
-  border: 1px solid var(--color-border-subtle);
+  padding: 0;
+  font-size: 0.96rem;
   color: var(--color-primary-link);
   font-weight: 700;
   text-decoration: none;
-  white-space: nowrap;
-  transition:
-    color 0.18s ease,
-    background-color 0.18s ease,
-    border-color 0.18s ease;
+  transition: color var(--transition-fast);
 }
 
 .section-link::after {
@@ -1059,8 +1058,8 @@ section.py-5 > .container {
 
 .section-link:hover {
   color: var(--color-primary-link-hover);
-  border-color: var(--color-border-hover);
-  background: rgba(var(--color-primary-rgb), 0.04);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
 }
 
 .section-link:hover::after {
@@ -1091,23 +1090,23 @@ section.py-5 > .container {
 .section-intro {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: 1.4rem 2.5rem;
-  align-items: end;
+  gap: 1rem 2.5rem;
+  align-items: center;
 }
 
 .section-intro__lead {
   margin: 0;
   color: var(--color-body-strong);
-  font-size: 1.08rem;
-  line-height: 1.7;
+  font-size: 1.06rem;
+  line-height: 1.58;
 }
 
 .section-intro__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 1.4rem;
-  margin-top: 1.1rem;
+  gap: 0 1.25rem;
+  margin-top: 0.6rem;
 }
 
 @media (max-width: 991.98px) {
@@ -1127,8 +1126,38 @@ section.py-5 > .container {
   padding-block: clamp(1.5rem, 3vw, 2.25rem);
 }
 
-.content-frame {
+.container.content-frame {
   max-width: var(--content-frame-max) !important;
+  padding-inline: var(--page-gutter) !important;
+}
+
+.page-frame {
+  padding-block: clamp(1rem, 2.5vw, 2rem) clamp(1.5rem, 4vw, 3rem);
+}
+
+.search-input {
+  width: 100%;
+  min-height: 2.95rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--rounded-md);
+  background: var(--card-bg);
+  color: var(--color-heading);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.search-input::placeholder {
+  color: var(--color-muted);
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--color-primary-link);
+  box-shadow: var(--focus-shadow);
 }
 
 .shell--spacious {
@@ -1141,7 +1170,7 @@ section.py-5 > .container {
 
 /* A section below a page header, separated by whitespace and usually .rule-top */
 .page-section {
-  padding-block: clamp(2.25rem, 4.5vw, 3.5rem);
+  padding-block: clamp(2rem, 3.5vw, 3rem);
   scroll-margin-top: var(--nav-height);
 }
 
@@ -1151,10 +1180,6 @@ section.py-5 > .container {
 }
 
 @media (max-width: 767.98px) {
-  .content-frame {
-    padding-inline: 1rem !important;
-  }
-
   .shell {
     padding-block: 1.15rem;
   }
@@ -1169,10 +1194,6 @@ section.py-5 > .container {
 }
 
 @media (max-width: 575.98px) {
-  .content-frame {
-    padding-inline: 0.8rem !important;
-  }
-
   .shell {
     padding-block: 1rem;
   }
@@ -1189,7 +1210,7 @@ section.py-5 > .container {
   border-top: 1px solid var(--color-border-subtle);
 }
 
-.stat-block strong {
+.stat-block > strong {
   display: block;
   color: var(--color-heading);
   font-family: var(--font-display);
@@ -1198,12 +1219,13 @@ section.py-5 > .container {
   letter-spacing: -0.03em;
 }
 
-.stat-block span {
+.stat-block > span {
   display: block;
   margin-top: 0.35rem;
   color: var(--color-muted);
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: 500;
+  line-height: 1.55;
 }
 
 /* ===========================
@@ -1215,17 +1237,26 @@ section.py-5 > .container {
 .page-hero__title {
   margin: 0;
   color: var(--color-heading);
-  font-size: clamp(2.6rem, 5vw, 4.2rem);
-  line-height: 1.02;
-  letter-spacing: -0.04em;
+  font-size: clamp(2.1rem, 4.6vw, 3.6rem);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
   text-wrap: balance;
+}
+
+.page-hero__lead a {
+  color: var(--color-primary-link);
+  text-underline-offset: 0.15em;
+}
+
+.page-hero__lead a:hover {
+  color: var(--color-primary-link-hover);
 }
 
 .page-hero__lead {
   margin: 0;
   color: var(--color-body-strong);
   font-size: 1.06rem;
-  line-height: 1.76;
+  line-height: 1.6;
   max-width: 46rem;
 }
 
@@ -1336,15 +1367,15 @@ section.py-5 > .container {
   justify-content: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  padding: 0.72rem 1.3rem;
+  padding: 0.75rem 1.2rem;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   font-family: var(--font-body);
   font-size: 0.98rem;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.25;
   text-decoration: none;
-  white-space: nowrap;
+  text-align: center;
   cursor: pointer;
   transition:
     color var(--transition-fast),
@@ -1353,19 +1384,19 @@ section.py-5 > .container {
 }
 
 .action-btn--primary {
-  background: var(--color-primary);
+  background: var(--button-bg);
   color: #fff;
 }
 
 .action-btn--primary:hover {
-  background: var(--color-primary-link-hover);
+  background: var(--button-hover);
   color: #fff;
 }
 
 .action-btn--secondary {
   background: transparent;
   color: var(--color-heading);
-  border-color: var(--color-border-subtle);
+  border-color: rgba(var(--ink-rgb), 0.21);
 }
 
 .action-btn--secondary:hover {
@@ -1385,7 +1416,8 @@ section.py-5 > .container {
 }
 
 .action-btn:focus-visible {
-  outline: none;
+  outline: 2px solid var(--color-primary-link);
+  outline-offset: 3px;
   box-shadow: var(--focus-shadow);
 }
 

@@ -17,19 +17,7 @@
 .docs-frame {
   max-width: 1380px;
   margin-inline: auto;
-  padding-inline: 1.5rem;
-}
-
-@media (max-width: 767.98px) {
-  .docs-frame {
-    padding-inline: 1rem;
-  }
-}
-
-@media (max-width: 575.98px) {
-  .docs-frame {
-    padding-inline: 0.8rem;
-  }
+  padding-inline: var(--page-gutter);
 }
 
 /* ============================================================================
@@ -408,6 +396,11 @@
   color: var(--color-muted);
 }
 
+.docs-article__footer code,
+.docs-verify-strip code {
+  color: var(--color-body);
+}
+
 .docs-article__footer {
   display: flex;
   flex-wrap: wrap;
@@ -554,12 +547,11 @@
 
 .docs-hub-hero__title {
   margin: 0 0 0.9rem;
-  max-width: 18ch;
 }
 
 .docs-hub-hero__lead {
-  margin: 0 0 1.5rem;
-  max-width: 52rem;
+  margin: 0 0 1.15rem;
+  max-width: 44rem;
 }
 
 .docs-hub-hero__actions {
@@ -567,7 +559,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-  margin-bottom: 2rem;
+}
+
+.docs-verification summary {
+  padding-block: 1rem;
+  color: var(--color-heading);
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .docs-verify-strip {
@@ -577,7 +575,7 @@
   margin-top: 0.5rem;
 }
 
-.docs-verify-strip__meta {
+.docs-verify-strip .docs-verify-strip__meta {
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -587,9 +585,7 @@
 /* --- Hub Search --- */
 
 .docs-search-wrap {
-  margin-top: 2rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--color-border-subtle);
+  margin-top: 1.25rem;
 }
 
 .docs-search-bar {
@@ -598,28 +594,7 @@
 }
 
 .docs-search-bar__input {
-  width: 100%;
-  min-height: 2.95rem;
-  padding: 0.65rem 5rem 0.65rem 1rem;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--rounded-xl);
-  background: var(--card-bg);
-  color: var(--color-heading);
-  font-family: var(--font-body);
-  font-size: 0.96rem;
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-
-.docs-search-bar__input::placeholder {
-  color: var(--color-muted);
-}
-
-.docs-search-bar__input:focus {
-  outline: none;
-  border-color: var(--color-border-hover);
-  box-shadow: var(--focus-shadow);
+  padding-right: 4.5rem;
 }
 
 .docs-search-bar__clear {
@@ -720,7 +695,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  padding: 1.35rem 1.5rem 1.45rem;
+  padding: var(--card-padding);
+  overflow-wrap: anywhere;
   border-radius: var(--card-radius);
   background: var(--card-bg);
   border: 1px solid var(--color-border-subtle);
@@ -840,8 +816,13 @@
 }
 
 @media (max-width: 575.98px) {
-  .docs-hub-hero__title {
-    max-width: 14ch;
+  .docs-hub-hero__actions {
+    gap: 0.5rem;
+  }
+
+  .docs-hub-hero__actions .action-btn {
+    font-size: 0.9rem;
+    padding-inline: 0.9rem;
   }
 
   .docs-verify-strip {

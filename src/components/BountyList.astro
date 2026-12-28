@@ -13,7 +13,7 @@ const bountyPath = `${base}bounty/`;
   {
     bounties.map((bounty) => (
       <a
-        href={bountyPath + bounty.slug}
+        href={`${bountyPath}${bounty.slug}/`}
         class:list={["bounty-list__item", { "is-active": currentPath.startsWith(bountyPath + bounty.slug) }]}
       >
         <div class="bounty-list__meta">

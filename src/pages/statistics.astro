@@ -35,13 +35,16 @@ const seoDescription =
 <Layout title={seoTitle} description={seoDescription}>
   <!-- Hero Section with Key Metrics -->
   <section class="stats-hero">
-    <div class="container content-frame px-4 py-5">
+    <div class="container content-frame page-frame">
       <div class="stats-shell shell shell--spacious">
         <div class="stats-hero__header">
-          <p class="kicker">Statistics</p>
-          <h1 class="page-hero__title stats-hero__title">Download Statistics</h1>
-          <p class="stats-hero__subtitle">Daily metrics showing LichtFeld Studio adoption and release momentum</p>
+          <h1 class="page-hero__title stats-hero__title">Download statistics</h1>
+          <p class="page-hero__lead">LichtFeld Studio downloads by release and date.</p>
         </div>
+
+        <p role="status" class="stats-error" hidden>
+          Download data is temporarily unavailable. <a href={Astro.url.pathname}>Try again</a>
+        </p>
 
         <!-- Key Metric Cards -->
         <div class="stats-cards">
@@ -55,10 +58,10 @@ const seoDescription =
   </section>
 
   <!-- Charts Row 1: Downloads by Version + Cumulative -->
-  <section class="container content-frame px-4 py-4">
+  <section class="container content-frame" data-stats-panel>
     <div class="stats-shell shell shell--spacious">
       <div class="stats-section__header">
-        <h2 class="stats-section__title">Download Trends</h2>
+        <h2 class="stats-section__title">Download trends</h2>
         <div class="stats-controls">
           <div class="chart-type-toggle" role="group" aria-label="Chart type">
             <button
@@ -107,7 +110,7 @@ const seoDescription =
   </section>
 
   <!-- Charts Row 2: Version Adoption + Release Table -->
-  <section class="container content-frame px-4 py-4">
+  <section class="container content-frame" data-stats-panel>
     <div class="stats-shell shell shell--spacious">
       <div class="stats-grid">
         <div class="stats-grid__item">
@@ -122,7 +125,7 @@ const seoDescription =
   </section>
 
   <!-- Data Attribution -->
-  <section class="container content-frame px-4 py-3">
+  <section class="container content-frame px-4 py-3" data-stats-panel>
     <div class="stats-shell stats-shell--compact shell shell--compact">
       <p class="stats-attribution">
         <i class="bi bi-info-circle"></i>
@@ -847,18 +850,10 @@ const seoDescription =
     } catch (error) {
       console.error("Failed to fetch stats:", error);
 
-      // Show error state
-      const cards = document.querySelectorAll(".stat-card");
-
-      cards.forEach((card) => {
-        card.classList.remove("stat-card--loading");
-
-        const valueEl = card.querySelector(".stat-card__value");
-
-        if (valueEl) {
-          valueEl.textContent = "—";
-        }
+      document.querySelectorAll<HTMLElement>(".stats-cards, [data-stats-panel]").forEach((panel) => {
+        panel.hidden = true;
       });
+      document.querySelector(".stats-error")?.removeAttribute("hidden");
     }
   }
 
@@ -899,6 +894,10 @@ const seoDescription =
     background: var(--page-bg);
   }
 
+  .stats-error a {
+    color: var(--color-primary-link);
+  }
+
   .stats-shell {
     min-width: 0;
   }
@@ -916,23 +915,13 @@ const seoDescription =
   /* Page-specific overrides on top of the shared .page-hero__title pattern */
   .stats-hero__title {
     margin: 0 0 0.75rem;
-    line-height: 0.96;
-    max-width: 10ch;
-  }
-
-  .stats-hero__subtitle {
-    font-size: 1.05rem;
-    color: var(--color-body-strong);
-    max-width: 42rem;
-    margin: 0;
-    line-height: 1.76;
   }
 
   /* Stat Cards Grid */
   .stats-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 1.6rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--card-gap);
   }
 
   /* Section Headers */
@@ -967,7 +956,7 @@ const seoDescription =
   /* Chart type toggle (bar / area icons) */
   .chart-type-toggle {
     display: inline-flex;
-    background-color: #fff;
+    background-color: var(--card-bg);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-pill);
     padding: 0.25rem;
@@ -978,8 +967,8 @@ const seoDescription =
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.75rem;
+    height: 2.75rem;
     font-size: 1rem;
     color: var(--color-text);
     background-color: transparent;
@@ -1006,7 +995,7 @@ const seoDescription =
   .stats-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 2.6rem;
+    gap: 1.5rem;
   }
 
   .stats-grid__item,
@@ -1035,8 +1024,9 @@ const seoDescription =
   }
 
   @media (max-width: 767.98px) {
-    .stats-hero__title {
-      font-size: 2rem;
+    .stats-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
     }
 
     .stats-section__header {
@@ -1046,16 +1036,6 @@ const seoDescription =
 
     .stats-grid {
       gap: 1.25rem;
-    }
-  }
-
-  @media (max-width: 575.98px) {
-    .stats-cards {
-      grid-template-columns: 1fr;
-    }
-
-    .stats-hero__title {
-      font-size: 1.75rem;
     }
   }
 </style>

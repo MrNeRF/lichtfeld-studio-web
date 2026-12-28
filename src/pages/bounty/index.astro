@@ -1,4 +1,5 @@
 ---
+import { withBase } from "@/utils/navigation";
 import Layout from "@/layouts/Layout.astro";
 import { getCollection } from "astro:content";
 
@@ -72,14 +73,14 @@ const seoDescription =
 
 <Layout title={seoTitle} description={seoDescription}>
   <section class="bounty-hub">
-    <div class="container content-frame px-4 py-5">
+    <div class="container content-frame page-frame">
       <div class="bounty-hub__top-grid">
         <div class="shell bounty-hub__hero">
-          <p class="kicker">Bounties</p>
-          <h1 class="page-hero__title bounty-hub__title">Community-funded bounties for LichtFeld Studio</h1>
+          <h1 class="page-hero__title bounty-hub__title">Community bounties</h1>
           <p class="page-hero__lead bounty-hub__lead">
-            This page tracks the four public bounty briefs, the two challenges that actually paid out, and the named
-            backers attached to those paid pools.
+            Explore the challenges, payouts and people who funded them. <a href="#bounty-listing-heading">
+              Browse bounties
+            </a>
           </p>
 
           <div class="bounty-hub__stats" aria-label="Bounty program highlights">
@@ -96,33 +97,27 @@ const seoDescription =
 
         <section class="shell shell--compact bounty-sponsors-shell" aria-labelledby="bounty-sponsors-heading">
           <div class="bounty-sponsors-intro">
-            <p class="kicker">Sponsor board</p>
-            <h2 id="bounty-sponsors-heading" class="bounty-sponsors-intro__title">Named backers on paid bounties</h2>
+            <h2 id="bounty-sponsors-heading" class="bounty-sponsors-intro__title">Bounty sponsors</h2>
             <p class="bounty-sponsors-intro__copy">
-              Compiled from the published bounty posts for bounty 001 and the paid base pool of bounty 002.
+              Named contributions to bounty 001 and the base prize for bounty 002.
             </p>
           </div>
 
-          <div class="bounty-sponsor-list" role="list" aria-label="Named backers ordered by cumulative contribution">
+          <ol class="bounty-sponsor-list" aria-label="Named backers ordered by cumulative contribution">
             {
               bountySponsors.map((sponsor, index) => (
-                <a
-                  href={sponsor.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="bounty-sponsor-row"
-                  role="listitem"
-                  aria-label={`Open ${sponsor.name}`}
-                >
-                  <span class="bounty-sponsor-row__rank">#{index + 1}</span>
-                  <span class="bounty-sponsor-row__name" title={sponsor.name}>
-                    {sponsor.name}
-                  </span>
-                  <span class="bounty-sponsor-row__total">${sponsor.total.toLocaleString()}</span>
-                </a>
+                <li>
+                  <a href={sponsor.href} target="_blank" rel="noopener noreferrer" class="bounty-sponsor-row">
+                    <span class="bounty-sponsor-row__rank">#{index + 1}</span>
+                    <span class="bounty-sponsor-row__name" title={sponsor.name}>
+                      {sponsor.name}
+                    </span>
+                    <span class="bounty-sponsor-row__total">${sponsor.total.toLocaleString()}</span>
+                  </a>
+                </li>
               ))
             }
-          </div>
+          </ol>
           <p class="bounty-sponsors-note">
             Bounties 003 and 004 closed without payout. The unpaid $500 bonus on bounty 002 is excluded from these
             totals.
@@ -133,11 +128,7 @@ const seoDescription =
       <section class="shell bounty-listing" aria-labelledby="bounty-listing-heading">
         <div class="section-head bounty-listing__head">
           <div>
-            <p class="kicker">All bounties</p>
-            <h2 id="bounty-listing-heading" class="bounty-listing__title">Browse the full bounty archive</h2>
-            <p class="section-copy mb-0">
-              Each card captures the brief, archive dates, and outcome so people can scan the full program quickly.
-            </p>
+            <h2 id="bounty-listing-heading" class="bounty-listing__title">Bounty archive</h2>
           </div>
         </div>
 
@@ -147,7 +138,7 @@ const seoDescription =
               const state = getBountyState(bounty);
 
               return (
-                <a href={`/bounty/${bounty.slug}`} class="bounty-entry">
+                <a href={withBase(import.meta.env.BASE_URL, `/bounty/${bounty.slug}/`)} class="bounty-entry">
                   <div class="bounty-entry__top">
                     <span class="bounty-entry__eyebrow">{formatBountyLabel(bounty.slug)}</span>
                     <span class:list={["pill", bountyStateToneClass[state.tone]]}>{state.label}</span>
@@ -232,6 +223,9 @@ const seoDescription =
   }
 
   .bounty-sponsor-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem;
@@ -243,8 +237,8 @@ const seoDescription =
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 0.75rem;
     align-items: center;
-    min-height: 4rem;
-    padding: 0.85rem 0.95rem;
+    min-height: 3.4rem;
+    padding: 0.65rem 0.9rem;
     border-radius: var(--card-radius);
     background: var(--card-bg);
     border: 1px solid var(--card-border);
@@ -273,7 +267,7 @@ const seoDescription =
     height: 1.7rem;
     border-radius: var(--radius-pill);
     background: rgba(var(--color-primary-rgb), 0.08);
-    color: var(--color-primary);
+    color: var(--color-primary-link);
     font-size: 0.7rem;
     font-weight: 800;
   }
@@ -300,6 +294,10 @@ const seoDescription =
 
   .bounty-listing {
     margin-top: 1rem;
+  }
+
+  .bounty-listing__title {
+    scroll-margin-top: calc(var(--nav-height) + 1rem);
   }
 
   .bounty-listing__head {
@@ -335,7 +333,7 @@ const seoDescription =
   }
 
   .bounty-entry__eyebrow {
-    color: #9a5d26;
+    color: var(--color-kicker);
     font-family: var(--font-display);
     font-size: 0.72rem;
     font-weight: 700;
@@ -394,19 +392,12 @@ const seoDescription =
   }
 
   @media (max-width: 575.98px) {
-    .bounty-hub__stats,
     .bounty-sponsor-list {
       grid-template-columns: 1fr;
     }
 
     .bounty-hub__title {
       max-width: 13ch;
-    }
-
-    .bounty-sponsor-row {
-      grid-template-columns: 1fr;
-      gap: 0.35rem;
-      align-items: flex-start;
     }
 
     .bounty-sponsor-row__name {

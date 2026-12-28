@@ -17,20 +17,23 @@ const ROUTES = {
   showcase: withBase(base, "/showcase/"),
 } as const;
 
-const seoTitle = "What is 3D Gaussian Splatting (3DGS)?";
+const seoTitle = "What Is Gaussian Splatting? How 3DGS Works";
 const seoDescription =
-  "3D Gaussian Splatting turns photos and video into photorealistic 3D scenes that render in real time. How it works, how it differs from meshes and NeRF, and how to make your own splat.";
+  "See how Gaussian splatting turns photos or video into a 3D scene. Watch training, compare splats with meshes and NeRFs, and learn what makes a good capture.";
 
 const steps = [
   {
     title: "Capture",
-    text: "Film or photograph the place or object from many sides, with a camera, a drone or a phone.",
+    text: "Move around a still subject. Keep neighboring views overlapping so the same features appear in several frames.",
   },
   {
     title: "Track",
-    text: "Software works out where the camera stood for every picture and builds a first point cloud.",
+    text: "Camera tracking estimates the position and direction of each view and builds an initial point cloud.",
   },
-  { title: "Train", text: "Millions of splats are adjusted until the scene looks like the pictures from every angle." },
+  {
+    title: "Train",
+    text: "The trainer renders each camera view, compares it with the original and adjusts the splats to reduce the differences.",
+  },
   { title: "Edit and share", text: "Remove what you don't want, then export the scene or share it as a link." },
 ];
 
@@ -71,21 +74,21 @@ const faqItems: FaqItem[] = [
 ---
 
 <Layout title={seoTitle} description={seoDescription}>
-  <article class="explainer">
+  <article class="page-frame">
     <div class="container content-frame px-4">
       <header class="shell shell--spacious explainer__hero">
         <div>
           <p class="kicker">Introduction</p>
-          <h1 class="page-hero__title">What is 3D Gaussian Splatting?</h1>
+          <h1 class="page-hero__title">What is Gaussian splatting?</h1>
         </div>
         <div class="explainer__copy">
           <p class="page-hero__lead">
-            3D Gaussian Splatting (3DGS) turns ordinary photos and video into photorealistic 3D scenes that render in
-            real time.
+            3D Gaussian splatting (3DGS) is a way to reconstruct a scene from photos or video and explore it from new
+            viewpoints. It represents the scene as many small, translucent shapes called splats.
           </p>
           <p>
-            Instead of meshes or NeRF-style neural networks, a scene is built from millions of soft, colored 3D
-            Gaussians, called splats. A graphics card can draw them fast enough to move through the scene freely.
+            Each splat has a position, size, orientation, opacity and color. As you move, the renderer projects the
+            splats onto your screen as soft ellipses and blends them in depth order.
           </p>
           <div class="explainer__actions">
             <a
@@ -104,25 +107,30 @@ const faqItems: FaqItem[] = [
               data-analytics-prop-placement="explainer_hero"
               data-analytics-prop-target="download"
             >
-              Make your own
+              Compare downloads
             </a>
           </div>
         </div>
       </header>
 
       <figure class="explainer__visual">
-        <img
-          src={`${base}videos/meihogen-homepage-poster.jpg`}
-          alt="LichtFeld Studio training a scene of an old log cabin at the edge of a forest"
+        <video
+          controls
+          muted
+          playsinline
+          preload="none"
           width="960"
           height="540"
-          decoding="async"
-        />
-        <figcaption>A scene with five million splats during training in LichtFeld Studio.</figcaption>
+          poster={`${base}videos/meihogen-homepage-poster.jpg`}
+          aria-label="Timelapse of a log cabin taking shape as LichtFeld Studio trains five million splats"
+        >
+          <source src={`${base}videos/meihogen-homepage.mp4`} type="video/mp4" />
+        </video>
+        <figcaption>Watch a log cabin emerge from five million splats during training in LichtFeld Studio.</figcaption>
       </figure>
 
       <section class="page-section" aria-labelledby="steps-heading">
-        <h2 id="steps-heading" class="section-title">How a scene is made</h2>
+        <h2 id="steps-heading" class="section-title">How to make a Gaussian splat</h2>
         <ol class="explainer__steps">
           {
             steps.map((step) => (
@@ -133,6 +141,42 @@ const faqItems: FaqItem[] = [
             ))
           }
         </ol>
+        <div class="explainer__actions">
+          <a class="section-link" href={withBase(base, "/docs/workflows/capture-and-slam/")}>Track a video</a>
+          <a class="section-link" href={withBase(base, "/docs/workflows/training-and-optimization/")}>Train a scene</a>
+          <a class="section-link" href={ROUTES.editor}>Edit the result</a>
+        </div>
+      </section>
+
+      <section class="page-section rule-top explainer__example" aria-labelledby="example-heading">
+        <div>
+          <h2 id="example-heading" class="section-title">Why camera angles matter</h2>
+          <p>
+            Imagine filming the cabin from the path. Move sideways and the nearest tree shifts across the wall. That
+            shift, called parallax, helps the software estimate depth. A pan from one spot captures little of that
+            information. Walk far enough to see behind the tree, too.
+          </p>
+          <p>
+            In a larger example, Vincent Woo captured about 3,000 photos on his first day at Grace Cathedral. Views from
+            the floor alone left gaps high in the building. He added aerial views and repeatedly checked the alignment
+            before settling on roughly ten million splats at the highest detail level.
+          </p>
+          <a class="section-link" href={withBase(base, "/blog/lichtfeld-studio-session-2/")}>
+            How the Grace Cathedral splat was made
+          </a>
+        </div>
+        <div class="explainer__reference">
+          <h3>When to use a mesh</h3>
+          <p>
+            Splats preserve details such as branches and reflections from the photographed viewpoints. For a solid
+            object you can slice, 3D print or use for collisions, you need a surface such as a mesh.
+          </p>
+          <h3>Original research</h3>
+          <a href="https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/">
+            3D Gaussian Splatting for Real-Time Radiance Field Rendering
+          </a>
+          <p>Kerbl, Kopanas, Leimkühler and Drettakis, 2023</p>
+        </div>
       </section>
 
       <section class="page-section rule-top" aria-labelledby="questions-heading">
@@ -144,10 +188,6 @@ const faqItems: FaqItem[] = [
 </Layout>
 
 <style>
-  .explainer {
-    padding-block: clamp(1rem, 2.5vw, 2rem) clamp(1.5rem, 4vw, 3rem);
-  }
-
   .explainer__hero {
     display: grid;
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -172,7 +212,7 @@ const faqItems: FaqItem[] = [
     margin: 0.6rem 0 clamp(1rem, 2vw, 1.6rem);
   }
 
-  .explainer__visual img {
+  .explainer__visual video {
     display: block;
     width: 100%;
     height: auto;
@@ -186,6 +226,35 @@ const faqItems: FaqItem[] = [
     font-size: 0.92rem;
   }
 
+  .explainer__example {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 1.5rem var(--section-space);
+    line-height: 1.65;
+  }
+
+  .explainer__example h2 {
+    margin-bottom: 1rem;
+  }
+
+  .explainer__reference {
+    align-self: start;
+    padding: var(--card-padding);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--card-radius);
+    font-size: 0.95rem;
+  }
+
+  .explainer__reference a {
+    color: var(--color-primary-link);
+  }
+
+  .explainer__reference p:last-child {
+    margin: 0.5rem 0 0;
+    color: var(--color-muted);
+  }
+
   .explainer__steps {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -195,6 +264,7 @@ const faqItems: FaqItem[] = [
     list-style: none;
   }
 
+  .explainer__reference h3,
   .explainer__steps h3 {
     margin: 0;
     color: var(--color-heading);
@@ -209,6 +279,7 @@ const faqItems: FaqItem[] = [
   }
 
   @media (max-width: 991.98px) {
+    .explainer__example,
     .explainer__hero {
       grid-template-columns: minmax(0, 1fr);
     }

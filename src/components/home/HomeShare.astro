@@ -30,11 +30,11 @@ const facts = [
     <header class="section-intro">
       <div>
         <SectionKicker label="Sharing" anchor="share" anchorLabel="Link to sharing section" />
-        <h2 id="share-heading" class="section-title section-title--display">Free web space for your splats</h2>
+        <h2 id="share-heading" class="section-title section-title--display">Share a scene with a link</h2>
       </div>
       <p class="section-intro__lead">
-        Send a link instead of a file. Your splat opens in the browser, on a computer or a phone, with nothing to
-        install and no account needed to look at it.
+        Anyone with your link can explore the scene in a browser, on a computer or phone. No installation or account
+        required for viewers.
       </p>
     </header>
 
@@ -97,7 +97,7 @@ const facts = [
   }
 
   .home-share .container {
-    padding-block: clamp(3rem, 6vw, 5rem);
+    padding-block: var(--section-space);
   }
 
   .home-share__row {
@@ -105,7 +105,7 @@ const facts = [
     grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
     gap: 1.6rem clamp(2rem, 4.5vw, 3.6rem);
     align-items: center;
-    margin-top: clamp(1.8rem, 3.4vw, 2.6rem);
+    margin-top: 1.65rem;
   }
 
   .home-share__visual {
@@ -129,7 +129,7 @@ const facts = [
 
   .home-share__facts {
     display: grid;
-    gap: 1.1rem;
+    gap: 0.8rem;
     margin: 0;
   }
 
@@ -160,7 +160,7 @@ const facts = [
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem 1.4rem;
-    margin-top: 1.1rem;
+    margin-top: 0.5rem;
   }
 
   .home-share__open {

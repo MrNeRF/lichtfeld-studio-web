@@ -348,6 +348,34 @@ export default function remarkDocSnippets(options = {}) {
   return function transform(tree, file) {
     const fileLabel = file?.path ?? file?.history?.[0] ?? "<unknown markdown>";
 
+    // The upstream v0.5.5 guide describes portable build layouts but its
+    // GitHub release only hosts source archives. Keep the synced Markdown
+    // intact and point readers of this specific instruction to the web store.
+    if (fileLabel.replaceAll("\\", "/").endsWith("/getting-started/index.md")) {
+      const install = tree.children.find(
+        (node) => node.type === "paragraph" &&
+          node.children.some((part) => part.url === "https://github.com/MrNeRF/LichtFeld-Studio/releases/tag/v0.5.5") &&
+          node.children.some((part) => part.value?.includes("portable archive for Linux or Windows")),
+      );
+      if (install) {
+        install.children = [
+          { type: "text", value: "For Windows, " },
+          {
+            type: "link",
+            url: `${basePrefix}download/`,
+            children: [{ type: "text", value: "buy the Windows binaries or sign in" }],
+          },
+          { type: "text", value: " and download the archive from your portal dashboard. For Linux, " },
+          {
+            type: "link",
+            url: "#building-from-source",
+            children: [{ type: "text", value: "build from source" }],
+          },
+          { type: "text", value: ". If you have a portable package, unpack it into a dedicated folder." },
+        ];
+      }
+    }
+
     /**
      * @param {any} node
      */

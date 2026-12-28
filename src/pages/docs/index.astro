@@ -72,11 +72,10 @@ const seoDescription =
 
 <Layout title={seoTitle} description={seoDescription} breadcrumbs={breadcrumbs}>
   <section class="docs-index-page">
-    <div class="container content-frame px-4 py-5">
+    <div class="container content-frame page-frame">
       <header class="shell shell--spacious">
         <div class="docs-hub-hero__badges">
-          <p class="kicker">Documentation</p>
-          <span class="pill pill--primary">v{docsVersion}</span>
+          <p class="kicker">LichtFeld Studio · v{docsVersion}</p>
           {tier2Passed ? (
             <span class="pill pill--success">Executable · GPU-tested</span>
           ) : tier1Passed ? (
@@ -86,22 +85,80 @@ const seoDescription =
           )}
         </div>
 
-        <h1 class="page-hero__title docs-hub-hero__title">LichtFeld Studio documentation</h1>
+        <h1 class="page-hero__title docs-hub-hero__title">Documentation</h1>
         <p class="page-hero__lead docs-hub-hero__lead">
-          Guides, workflows, and reference for LichtFeld Studio {docsVersion} — from installation, native GPU SLAM, and
-          3DGS / 4DGS training to CLI automation, MCP servers, Python scripting, and v1 plugins.
+          Set up LichtFeld Studio, train and edit scenes, or automate your workflow with the CLI, Python and MCP.
         </p>
 
         <div class="docs-hub-hero__actions">
           <a href={startHref} class="action-btn action-btn--primary">
-            {bySlug.has("getting-started") ? `Start with v${docsVersion}` : "Open guide"}
+            {bySlug.has("getting-started") ? "Get started" : "Open guide"}
           </a>
           <a href={refHref} class="action-btn action-btn--secondary">
             {bySlug.has("reference/cli") ? "CLI reference" : "API reference"}
           </a>
         </div>
 
-        <!-- Live verification status strip -->
+        <!-- Instant client-side search -->
+        <div class="docs-search-wrap">
+          <div class="docs-search-bar">
+            <label for="docs-hub-search" class="visually-hidden">Search all documentation pages and headings</label>
+            <input
+              id="docs-hub-search"
+              type="search"
+              class="search-input docs-search-bar__input"
+              placeholder="Search documentation"
+              autocomplete="off"
+              data-docs-hub-search
+            />
+            <button type="button" class="docs-search-bar__clear" data-docs-hub-clear hidden>Clear</button>
+          </div>
+
+          <div class="docs-search-results" data-docs-search-results hidden>
+            <p class="docs-search-results__status" role="status" data-docs-search-status></p>
+            <ul class="docs-search-results__list" data-docs-search-list></ul>
+          </div>
+        </div>
+      </header>
+
+      <!-- Grouped section directory -->
+      <div data-docs-directory>
+        {
+          sectionGroups.map((group) => (
+            <section class="rule-top docs-section-block" aria-labelledby={`docs-section-${group.id}`}>
+              <div class="docs-section-block__head">
+                <h2 id={`docs-section-${group.id}`} class="section-title mb-2">
+                  {group.title}
+                </h2>
+                <p class="section-copy">{group.description}</p>
+              </div>
+
+              <div class="docs-cards">
+                {group.docs.map(({ entry, topHeadings }) => (
+                  <a href={withBase(base, `/docs/${entry.slug}/`)} class="docs-card">
+                    <div class="docs-card__top">
+                      <span class="docs-card__title">{entry.data.title}</span>
+                      {entry.data.badge && <span class="pill pill--primary">{entry.data.badge}</span>}
+                    </div>
+                    <span class="docs-card__desc">{entry.data.summary ?? entry.data.description}</span>
+                    {topHeadings.length > 0 && (
+                      <ul class="docs-card__topics">
+                        {topHeadings.map((heading) => (
+                          <li>{heading.text}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <span class="docs-card__cta">Read guide →</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ))
+        }
+      </div>
+
+      <details class="docs-verification rule-top">
+        <summary>Documentation version and test results</summary>
         <div class="docs-verify-strip" aria-label="Documentation verification status">
           <div class="stat-block">
             <strong>v{docsVersion}</strong>
@@ -148,65 +205,7 @@ const seoDescription =
             </span>
           </div>
         </div>
-
-        <!-- Instant client-side search -->
-        <div class="docs-search-wrap">
-          <div class="docs-search-bar">
-            <label for="docs-hub-search" class="visually-hidden">Search all documentation pages and headings</label>
-            <input
-              id="docs-hub-search"
-              type="search"
-              class="docs-search-bar__input"
-              placeholder="Search guides, CLI flags, MCP tools, Python APIs… (press /)"
-              autocomplete="off"
-              data-docs-hub-search
-            />
-            <button type="button" class="docs-search-bar__clear" data-docs-hub-clear hidden>Clear</button>
-          </div>
-
-          <div class="docs-search-results" data-docs-search-results hidden>
-            <p class="docs-search-results__status" data-docs-search-status></p>
-            <ul class="docs-search-results__list" data-docs-search-list></ul>
-          </div>
-        </div>
-      </header>
-
-      <!-- Grouped section directory -->
-      <div data-docs-directory>
-        {
-          sectionGroups.map((group) => (
-            <section class="rule-top docs-section-block" aria-labelledby={`docs-section-${group.id}`}>
-              <div class="docs-section-block__head">
-                <p class="kicker">{group.title}</p>
-                <h2 id={`docs-section-${group.id}`} class="section-title mb-2">
-                  {group.title}
-                </h2>
-                <p class="section-copy">{group.description}</p>
-              </div>
-
-              <div class="docs-cards">
-                {group.docs.map(({ entry, topHeadings }) => (
-                  <a href={withBase(base, `/docs/${entry.slug}/`)} class="docs-card">
-                    <div class="docs-card__top">
-                      <span class="docs-card__title">{entry.data.title}</span>
-                      {entry.data.badge && <span class="pill pill--primary">{entry.data.badge}</span>}
-                    </div>
-                    <span class="docs-card__desc">{entry.data.summary ?? entry.data.description}</span>
-                    {topHeadings.length > 0 && (
-                      <ul class="docs-card__topics">
-                        {topHeadings.map((heading) => (
-                          <li>{heading.text}</li>
-                        ))}
-                      </ul>
-                    )}
-                    <span class="docs-card__cta">Read guide →</span>
-                  </a>
-                ))}
-              </div>
-            </section>
-          ))
-        }
-      </div>
+      </details>
 
       <div class="docs-help">
         <p class="docs-help__label">Looking for something else?</p>

@@ -10,6 +10,7 @@ const contributePageSource = readFileSync(resolve(process.cwd(), "src/pages/cont
 const showcasePageSource = readFileSync(resolve(process.cwd(), "src/pages/showcase.astro"), "utf8");
 const navMenuSource = readFileSync(resolve(process.cwd(), "src/components/NavMenu.astro"), "utf8");
 const footerSource = readFileSync(resolve(process.cwd(), "src/components/Footer.astro"), "utf8");
+const buySource = readFileSync(resolve(process.cwd(), "src/components/BuyWindows.astro"), "utf8");
 const downloadPageSource = readFileSync(resolve(process.cwd(), "src/pages/download.astro"), "utf8");
 const pluginCardSource = readFileSync(resolve(process.cwd(), "src/components/plugins/PluginCard.astro"), "utf8");
 const analyticsSource = readFileSync(resolve(process.cwd(), "src/utils/analytics.ts"), "utf8");
@@ -30,10 +31,10 @@ describe("analytics integration", () => {
   });
 
   it("marks high-value homepage interactions for custom analytics", () => {
-    expect(homePageSource).toContain('data-analytics-event={ANALYTICS_EVENTS.ctaClicked}');
+    expect(homePageSource).toContain("data-analytics-event={ANALYTICS_EVENTS.ctaClicked}");
     expect(homePageSource).toContain('data-analytics-prop-placement="home_hero"');
     expect(homePageSource).toContain('data-analytics-outbound="sponsor"');
-    expect(homePageSource).toContain('data-analytics-prop-sponsor={sponsor.name}');
+    expect(homePageSource).toContain("data-analytics-prop-sponsor={sponsor.name}");
   });
 
   it("tracks showcase actions that pageviews cannot explain", () => {
@@ -47,7 +48,9 @@ describe("analytics integration", () => {
 
   it("tracks outbound ecosystem links without duplicating link constants", () => {
     expect(navMenuSource).toContain('data-analytics-prop-target="download"');
-    expect(downloadPageSource).toContain('data-analytics-outbound="lichtfeld_portal"');
+    expect(buySource).toContain('data-analytics-outbound="lichtfeld_portal"');
+    expect(buySource).toContain("data-analytics-placement={placement}");
+    expect(downloadPageSource).toContain('data-analytics-placement="download_signin"');
     expect(footerSource).toContain("data-analytics-outbound={link.outbound}");
     expect(footerSource).toContain('outbound: "discord"');
     expect(footerSource).toContain('outbound: "github_repo"');
@@ -67,7 +70,7 @@ describe("analytics integration", () => {
   it("does not send first-frame analytics from the homepage viewer", () => {
     expect(homePageSource).toContain('scene="botanics"');
     expect(homePageSource).toContain("trackFirstFrameAnalytics={false}");
-    expect(splatSource).toContain('data-track-first-frame-analytics={trackFirstFrameAnalytics.toString()}');
+    expect(splatSource).toContain("data-track-first-frame-analytics={trackFirstFrameAnalytics.toString()}");
     expect(splatSource).toContain("this._trackFirstFrameAnalytics");
     expect(splatSource).toContain("trackEvent(ANALYTICS_EVENTS.viewerFirstFrame");
     expect(showcasePageSource).not.toContain("trackFirstFrameAnalytics={false}");

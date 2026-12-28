@@ -13,33 +13,34 @@ const base = import.meta.env.BASE_URL;
 const contributionLanes = [
   {
     title: "Write code",
-    copy: "Implement features, fix bugs, and improve core platform behavior.",
+    copy: "Add features or fix bugs on GitHub.",
     href: GITHUB_REPO_URL,
     external: true,
   },
   {
     title: "Docs",
-    copy: "Improve guides, API notes, setup instructions, and workflow examples.",
+    copy: "Improve a guide or share an example.",
     href: `${base}docs/`,
   },
   {
     title: "Report bugs",
-    copy: "Open reproducible issues with logs, steps, versions, and screenshots.",
+    copy: "Share steps to reproduce a problem.",
     href: `${GITHUB_REPO_URL}/issues`,
     external: true,
   },
   {
     title: "Training data",
-    copy: "Share datasets that help test reconstruction, training quality, and edge cases.",
+    copy: "Offer a dataset for testing reconstruction.",
+    href: `mailto:${CONTACT_EMAIL}?subject=LichtFeld%20training%20data`,
   },
   {
     title: "Gallery splats",
-    copy: "Submit high-quality splats that can be featured in the public gallery.",
+    copy: "See scenes the community has shared.",
     href: `${base}showcase/`,
   },
   {
     title: "Funding",
-    copy: "Back development through donations or annual sponsoring.",
+    copy: "Donate or become a sponsor.",
     href: "#support-the-project",
   },
 ];
@@ -97,46 +98,40 @@ const sponsorMailto = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Spo
 
 // SEO metadata for the contribute page
 const seoTitle = "Contribute";
-const seoDescription =
-  "Join LichtFeld Studio development. Browse the live GitHub Projects backlog, pick up open issues, support the project, and meet the contributors shipping the platform.";
+const seoDescription = "Contribute code, report bugs, share training data or sponsor LichtFeld Studio development.";
 ---
 
 <Layout title={seoTitle} description={seoDescription}>
   <section class="contribute-page">
-    <div class="container content-frame px-4 py-5">
+    <div class="container content-frame page-frame">
       <div class="contribute-top-grid">
         <div class="shell contribute-shell--hero">
           <div class="contribute-hero__copy">
-            <p class="kicker">Contribute</p>
-            <h1 class="page-hero__title contribute-title">Build features, fix problems, and support the project</h1>
+            <p class="kicker">Community</p>
+            <h1 class="page-hero__title contribute-title">Contribute to LichtFeld Studio</h1>
             <p class="page-hero__lead contribute-lead mb-0">
-              Write code, improve docs, report bugs, share training data, submit gallery-ready splats, or fund the work.
+              Help improve the tools you use. Start with a bug report, a scene or a change to the code.
             </p>
           </div>
 
           <div class="contribute-hero__lanes" aria-label="Contribution paths">
             {
-              contributionLanes.map((lane) =>
-                lane.href ? (
-                  <a
-                    href={lane.href}
-                    target={lane.external ? "_blank" : undefined}
-                    rel={lane.external ? "noopener noreferrer" : undefined}
-                    class="contribute-hero__lane"
-                    data-analytics-event={ANALYTICS_EVENTS.contributionPathClicked}
-                    data-analytics-prop-path={lane.title}
-                    data-analytics-prop-external={lane.external ? "true" : "false"}
-                  >
-                    <strong>{lane.title}</strong>
-                    <span>{lane.copy}</span>
-                  </a>
-                ) : (
-                  <div class="contribute-hero__lane">
-                    <strong>{lane.title}</strong>
-                    <span>{lane.copy}</span>
-                  </div>
-                ),
-              )
+              contributionLanes.map((lane) => (
+                <a
+                  href={lane.href}
+                  target={lane.external ? "_blank" : undefined}
+                  rel={lane.external ? "noopener noreferrer" : undefined}
+                  class="contribute-hero__lane"
+                  data-analytics-event={ANALYTICS_EVENTS.contributionPathClicked}
+                  data-analytics-prop-path={lane.title}
+                  data-analytics-prop-external={lane.external ? "true" : "false"}
+                >
+                  <strong>
+                    {lane.title} <span aria-hidden="true">→</span>
+                  </strong>
+                  <span>{lane.copy}</span>
+                </a>
+              ))
             }
           </div>
         </div>
@@ -152,25 +147,22 @@ const seoDescription =
 
       <section id="sponsoring" class="shell contribute-sponsoring mt-4" aria-labelledby="sponsoring-heading">
         <div class="sponsoring-intro">
-          <p class="kicker mb-3">Sponsoring</p>
           <div class="section-heading">
-            <h2 id="sponsoring-heading" class="sponsoring-title">Sponsoring LichtFeld Studio</h2>
+            <h2 id="sponsoring-heading" class="sponsoring-title">Sponsor LichtFeld Studio</h2>
             <a class="section-anchor" href="#sponsoring" aria-label="Link to sponsoring section">
               <svg class="bi" width="1em" height="1em" aria-hidden="true">
                 <use href={`${base}static/bootstrap-icons.svg#link-45deg`}></use>
               </svg>
             </a>
           </div>
-          <p class="sponsoring-copy">
-            Sponsoring tiers reflect the current annual support program behind long-term platform work.
-          </p>
+          <p class="sponsoring-copy">Annual sponsorships fund ongoing work on LichtFeld Studio.</p>
         </div>
 
         <article class="foundational-sponsoring-card">
           <p class="foundational-sponsoring-card__label">Foundational</p>
-          <h3 class="foundational-sponsoring-card__title">Recognized for helping kickstart the platform</h3>
+          <h3 class="foundational-sponsoring-card__title">Founding sponsors</h3>
           <p class="foundational-sponsoring-card__desc">
-            Reserved for early platform-level backing and long-term project support.
+            Reserved for those who helped launch LichtFeld Studio and supported it from the start.
           </p>
         </article>
 
@@ -249,10 +241,10 @@ const seoDescription =
     display: grid;
     grid-template-columns: minmax(0, 0.95fr) minmax(320px, 1fr);
     gap: clamp(2rem, 5vw, 4.25rem);
-    align-items: end;
+    align-items: center;
     min-width: 0;
     min-height: 100%;
-    padding: clamp(2rem, 4vw, 3.5rem) 0;
+    padding: clamp(1.5rem, 3vw, 2.25rem) 0;
   }
 
   .contribute-hero__copy {
@@ -292,7 +284,7 @@ const seoDescription =
   }
 
   a.contribute-hero__lane:hover {
-    border-color: rgba(var(--color-primary-rgb), 0.18);
+    border-color: var(--color-primary-link);
   }
 
   a.contribute-hero__lane:focus-visible {
@@ -307,7 +299,11 @@ const seoDescription =
     line-height: 1.2;
   }
 
-  .contribute-hero__lane span {
+  .contribute-hero__lane strong span {
+    color: var(--color-primary-link);
+  }
+
+  .contribute-hero__lane > span {
     display: block;
     margin-top: 0.35rem;
     color: var(--color-muted);

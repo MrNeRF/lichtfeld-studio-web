@@ -1,6 +1,7 @@
 ---
 import lichtFeldLogo from "@/assets/lichtfeld-logo.svg";
 import lichtFeldLogoWhite from "@/assets/lichtfeld-logo-white.svg";
+import BuyWindows from "@/components/BuyWindows.astro";
 import NavMenu from "@/components/NavMenu.astro";
 
 const base = import.meta.env.BASE_URL;
@@ -30,6 +31,17 @@ const base = import.meta.env.BASE_URL;
     const isOpen = () => navContainer.classList.contains("is-open");
 
     toggleButton.addEventListener("click", () => setOpen(!isOpen()));
+
+    document.addEventListener("focusin", (event) => {
+      if (
+        isOpen() &&
+        event.target instanceof Node &&
+        !navContainer.contains(event.target) &&
+        !toggleButton.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    });
 
     // Dismiss the open menu with a tap outside of it or the Escape key.
     document.addEventListener("click", (event) => {
@@ -71,9 +83,10 @@ const base = import.meta.env.BASE_URL;
     >
       <span class="site-header__toggle-icon"></span>
     </button>
-    <div class="site-header__nav-container" id="nav-content">
+    <nav class="site-header__nav-container" id="nav-content" aria-label="Main">
       <NavMenu />
-    </div>
+    </nav>
+    <BuyWindows variant="nav" placement="nav" />
   </div>
 </header>
 
@@ -100,15 +113,25 @@ const base = import.meta.env.BASE_URL;
   .site-header__container {
     height: 100%;
     display: flex;
-    justify-content: space-between;
+    gap: clamp(0.75rem, 1.6vw, 1.5rem);
     align-items: center;
     max-width: var(--content-frame-max);
     margin: 0 auto;
-    padding: 0 1.5rem; /* Same gutter as the page content, so the logo lines up with it */
+    padding-inline: var(--page-gutter);
+  }
+
+  .site-header__brand {
+    display: flex;
+    align-items: center;
+    margin-right: auto;
+    min-height: 2.75rem;
+    min-width: 0;
   }
 
   .site-header__brand img {
-    height: 22px;
+    width: clamp(11rem, 17vw, 14.5rem);
+    max-width: 100%;
+    height: auto;
     display: block; /* Removes bottom space under the image */
   }
 
@@ -136,12 +159,11 @@ const base = import.meta.env.BASE_URL;
     justify-content: center;
     min-width: 2.75rem;
     min-height: 2.75rem;
-    background: var(--glass-bg);
-    border: 1px solid var(--color-border-subtle);
+    background: transparent;
+    border: 0;
     border-radius: var(--radius-pill);
-    padding: 0.5rem 0.8rem;
+    padding: 0;
     cursor: pointer;
-    box-shadow: 0 10px 18px rgba(15, 23, 42, 0.05);
   }
 
   /**
@@ -176,14 +198,15 @@ const base = import.meta.env.BASE_URL;
    */
   @media (max-width: 991.98px) {
     .site-header__brand img {
-      height: 20px;
+      width: 13rem;
     }
 
     .site-header__toggle {
       /* Show the hamburger on mobile; flex keeps the icon centered within the
          2.75rem (44px) minimum tap target. */
       display: inline-flex;
-      padding: 0.4rem 0.72rem;
+      order: 1;
+      margin-right: -0.65rem;
     }
 
     .site-header__nav-container {
@@ -196,8 +219,7 @@ const base = import.meta.env.BASE_URL;
       width: 100%;
       border-top: 1px solid var(--color-border-subtle);
       box-shadow: 0 20px 36px rgba(15, 23, 42, 0.08);
-      border-bottom-left-radius: 1.25rem;
-      border-bottom-right-radius: 1.25rem;
+      box-shadow: var(--dropdown-shadow);
       padding: 0.85rem;
       max-height: calc(100svh - var(--nav-height) - 0.5rem);
       overflow: auto;
@@ -212,8 +234,13 @@ const base = import.meta.env.BASE_URL;
   }
 
   @media (max-width: 575.98px) {
+    .site-header__container {
+      padding-inline: 0.9rem;
+      gap: 0.45rem;
+    }
+
     .site-header__brand img {
-      height: 18px;
+      width: min(40vw, 11.5rem);
     }
 
     .site-header__nav-container {

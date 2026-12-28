@@ -3,10 +3,9 @@ import type { PluginRegistryEntry } from "@/services/plugin-registry";
 
 interface Props {
   plugin: PluginRegistryEntry;
-  compact?: boolean;
 }
 
-const { plugin, compact = false } = Astro.props;
+const { plugin } = Astro.props;
 
 /**
  * Pick a category glyph from the plugin's namespace/id/keywords so the catalog
@@ -28,201 +27,111 @@ const haystack = [plugin.namespace, plugin.id, ...(plugin.keywords ?? [])].join(
 const categoryIcon = (CATEGORY_ICONS.find(([pattern]) => pattern.test(haystack)) ?? [null, "bi-puzzle"])[1];
 ---
 
-<article class:list={["plugin-card", { "plugin-card--compact": compact }]}>
-  <div class="plugin-card__meta">
-    <div class="plugin-card__badges">
-      <span class="pill pill--primary">{plugin.namespace}</span>
-      <span class="pill pill--warm">
-        <svg class="plugin-card__stars-icon" viewBox="0 0 16 16" aria-hidden="true">
-          <path
-            d="M8 1.2l2.02 4.1 4.53.66-3.28 3.2.77 4.51L8 11.56 3.96 13.67l.77-4.51-3.28-3.2 4.53-.66L8 1.2z"
-            fill="currentColor"
-          >
-          </path>
-        </svg>
-        {plugin.stars}
-      </span>
-    </div>
-    <span class="pill pill--neutral">v{plugin.latestVersion}</span>
-  </div>
-
+<article class="plugin-card">
   <div class="plugin-card__headline">
-    <span class="plugin-card__icon" aria-hidden="true">
-      <i class={`bi ${categoryIcon}`}></i>
-    </span>
-    <h3 class="plugin-card__title">{plugin.displayName}</h3>
+    <i class={`bi ${categoryIcon}`} aria-hidden="true"></i>
+    <h2>{plugin.displayName}</h2>
+    <span>v{plugin.latestVersion}</span>
   </div>
   <p class="plugin-card__summary">{plugin.summary}</p>
 
-  {!compact && <p class="plugin-card__description">{plugin.description}</p>}
-
-  <div class="plugin-card__keywords">
-    {plugin.keywords.slice(0, compact ? 2 : 3).map((keyword) => <span class="pill pill--tag">{keyword}</span>)}
-  </div>
-
-  <div class="plugin-card__details">
-    <span>{plugin.author}</span>
-    <span>{plugin.pluginApi}</span>
-    <span>{plugin.lichtfeldVersion}</span>
-  </div>
-
   <div class="plugin-card__footer">
-    <span class="plugin-card__id">{plugin.id}</span>
+    <details>
+      <summary>Details<span class="visually-hidden">for {plugin.displayName}</span></summary>
+      {plugin.description !== plugin.summary && <p>{plugin.description}</p>}
+      <p>By {plugin.author} · {plugin.id}</p>
+      <p>LichtFeld Studio {plugin.lichtfeldVersion} · Plugin API {plugin.pluginApi}</p>
+      {plugin.keywords.length > 0 && <p>{plugin.keywords.join(" · ")}</p>}
+    </details>
     <a
       href={plugin.repository}
       target="_blank"
       rel="noopener noreferrer"
-      class="plugin-card__link"
       data-analytics-outbound="plugin_repository"
       data-analytics-placement="plugin_card"
       data-analytics-prop-plugin-id={plugin.id}
     >
-      View repo
+      <span class="visually-hidden">{plugin.displayName} on</span>
+      GitHub <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+      {plugin.stars > 0 && <span>★ {plugin.stars}</span>}
     </a>
   </div>
 </article>
 
 <style>
   .plugin-card {
-    position: relative;
     display: flex;
     flex-direction: column;
-    height: 100%;
-    padding: var(--card-padding);
+    padding: var(--card-padding) var(--card-padding) 0.5rem;
     border-radius: var(--card-radius);
     background: var(--card-bg);
     border: 1px solid var(--card-border);
-    overflow: hidden;
-    transition: border-color var(--transition-fast);
-  }
-
-  .plugin-card::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 1px;
-    background: linear-gradient(90deg, rgba(var(--color-primary-rgb), 0.26), rgba(var(--color-primary-rgb), 0));
-    pointer-events: none;
-  }
-
-  .plugin-card--compact {
-    padding: var(--card-padding-compact);
-  }
-
-  .plugin-card:hover {
-    border-color: var(--color-border-hover);
-  }
-
-  .plugin-card:focus-within {
-    border-color: var(--color-primary-link);
-    box-shadow: var(--focus-shadow);
-  }
-
-  .plugin-card__meta,
-  .plugin-card__details,
-  .plugin-card__footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--card-gap);
-  }
-
-  .plugin-card__badges {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.7rem;
-  }
-
-  .plugin-card__stars-icon {
-    width: 0.8rem;
-    height: 0.8rem;
-    flex-shrink: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.9rem;
+    color: var(--color-muted);
   }
 
   .plugin-card__headline {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.75rem;
-    margin: 1rem 0 0.7rem;
+    font-size: 0.82rem;
   }
 
-  .plugin-card__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    width: 2.15rem;
-    height: 2.15rem;
-    border-radius: 0.65rem;
-    background: rgba(var(--color-primary-rgb), 0.09);
+  .plugin-card__headline i {
+    font-size: 1.35rem;
     color: var(--color-primary-link);
-    font-size: 1.05rem;
-    box-shadow: inset 0 0 0 1px rgba(var(--color-primary-rgb), 0.16);
   }
 
-  .plugin-card__title {
+  .plugin-card__headline h2 {
     margin: 0;
-    color: var(--color-heading);
-    font-size: 1.3rem;
-    line-height: 1.18;
+    font-size: 1.15rem;
+    line-height: 1.25;
   }
 
-  .plugin-card__summary,
-  .plugin-card__description {
-    margin: 0;
+  .plugin-card__summary {
+    margin: 0.65rem 0 1rem;
+    font-size: 0.95rem;
     color: var(--color-body);
-    line-height: 1.6;
-  }
-
-  .plugin-card__description {
-    margin-top: 1rem;
-  }
-
-  .plugin-card__keywords {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-top: 1.1rem;
-  }
-
-  .plugin-card__details {
-    margin-top: 1.2rem;
-    color: var(--color-muted);
-    font-size: 0.85rem;
-    font-weight: 600;
-    justify-content: flex-start;
+    line-height: 1.55;
   }
 
   .plugin-card__footer {
     margin-top: auto;
-    padding-top: 1.2rem;
     border-top: 1px solid var(--color-border-subtle);
-    color: var(--color-muted);
-    font-size: 0.82rem;
+    position: relative;
   }
 
-  .plugin-card__id {
-    font-family: var(--font-mono);
+  summary {
+    width: fit-content;
+    cursor: pointer;
+    line-height: 2.75rem;
+    color: var(--color-body);
+    font-weight: 600;
   }
 
-  .plugin-card__link {
+  .plugin-card__footer a {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+    min-height: 2.75rem;
+    font-weight: 600;
     color: var(--color-primary-link);
-    font-weight: 700;
     text-decoration: none;
-    transition:
-      color var(--transition-fast),
-      box-shadow var(--transition-fast);
   }
 
-  .plugin-card__link:hover {
-    color: var(--color-primary-link-hover);
+  .plugin-card__footer a:hover,
+  summary:hover {
+    text-decoration: underline;
   }
 
-  .plugin-card__link:focus-visible {
-    outline: none;
-    border-radius: 0.4rem;
-    box-shadow: var(--focus-shadow);
+  .plugin-card__footer a span {
+    margin-left: 0.35rem;
+    color: var(--color-muted);
+    font-size: 0.8rem;
   }
 </style>

@@ -47,12 +47,14 @@ const breadcrumbs = [
   keywords={post.data.tags}
   section={post.data.category}
   ogType="article"
+  articleType="BlogPosting"
+  author={post.data.author}
   publishedDate={post.data.date}
   modifiedDate={post.data.updatedDate ?? post.data.date}
   breadcrumbs={breadcrumbs}
 >
   <section class="blog-post-page">
-    <div class="container content-frame px-4 py-5">
+    <div class="container content-frame page-frame">
       <article class="blog-post">
         <header class="shell blog-post__hero">
           <a href={`${cleanBase}/blog/`} class="blog-post__back">
@@ -155,7 +157,8 @@ const breadcrumbs = [
     width: fit-content;
     align-items: center;
     gap: 0.45rem;
-    margin-bottom: clamp(1.4rem, 2.5vw, 2rem);
+    margin-bottom: 1rem;
+    min-height: 2.75rem;
     color: var(--color-primary-link);
     font-family: var(--font-display);
     font-size: 0.88rem;
@@ -180,26 +183,23 @@ const breadcrumbs = [
   .blog-post__summary {
     margin: 0;
     color: var(--color-body-strong);
-    font-size: 1.13rem;
-    line-height: 1.7;
+    font-size: 1.08rem;
+    line-height: 1.6;
   }
 
-  /* Single hairline closes the header; the same uppercase meta voice as the
-     index rows, without boxing it in rules. */
+  /* Separate the publication details from the article introduction. */
   .blog-post__meta {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.6rem;
-    margin: 1.6rem 0 0;
+    margin: 1.2rem 0 0;
     padding-top: 1rem;
     border-top: 1px solid var(--color-border-subtle);
     color: var(--color-muted);
     font-family: var(--font-display);
-    font-size: 0.76rem;
-    font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    font-size: 0.86rem;
+    font-weight: 600;
     line-height: 1.4;
   }
 

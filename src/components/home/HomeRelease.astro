@@ -2,8 +2,7 @@
 /**
  * HomeRelease.astro
  *
- * Homepage section for the newest release: its overview video at the full
- * width of the content column, then the main additions. The version, video and
+ * Homepage section for the newest release: an overview video and the main additions. The version, video and
  * post come from LATEST_RELEASE; the copy below belongs to that release.
  */
 import VideoFacade from "@/components/VideoFacade.astro";
@@ -30,15 +29,14 @@ const highlights = [
 
 <section id="tour" class="home-release" aria-labelledby="tour-heading">
   <div class="container content-frame px-4">
-    <header class="section-intro">
+    <header class="home-release__copy">
       <div>
-        <SectionKicker label="New release" anchor="tour" anchorLabel="Link to new release section" />
+        <SectionKicker label="Latest release" anchor="tour" anchorLabel="Link to new release section" />
         <h2 id="tour-heading" class="section-title section-title--display">What's new in v{LATEST_RELEASE.version}</h2>
       </div>
       <div>
         <p class="section-intro__lead">
-          Go from a video to a trained scene without leaving the app. This release also brings LiDAR, 4D Gaussian
-          splats, a Blender plugin and VR.
+          This release adds camera tracking from video, LiDAR support, animated splats, a Blender plugin and VR.
         </p>
         <div class="section-intro__actions">
           <a
@@ -92,17 +90,24 @@ const highlights = [
   }
 
   .home-release .container {
-    padding-block: clamp(2.75rem, 5.5vw, 4.5rem) clamp(2.5rem, 5vw, 4rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 2rem var(--section-space);
+    align-items: center;
+    padding-block: var(--section-space);
+  }
+
+  .home-release__copy .section-intro__lead {
+    margin-top: 1rem;
   }
 
   .home-release__video {
-    margin-top: clamp(1.5rem, 3vw, 2.4rem);
+    grid-area: 1 / 1;
   }
-
   /* The still has its title across the middle, so the play capsule sits below it */
   .home-release__video :global(.video-facade__trigger) {
     place-items: end start;
-    padding: 0 0 7.5% 3.3%;
+    padding: 0 0 3% 3.3%;
   }
 
   .home-release__video :global(.video-facade__trigger::after) {
@@ -113,7 +118,8 @@ const highlights = [
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1.6rem 1.8rem;
-    margin: 1.8rem 0 0;
+    margin: 0;
+    grid-column: 1 / -1;
     padding: 0;
     list-style: none;
   }
@@ -132,6 +138,13 @@ const highlights = [
   }
 
   @media (max-width: 991.98px) {
+    .home-release .container {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.35rem;
+    }
+    .home-release__video {
+      grid-area: auto;
+    }
     .home-release__highlights {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

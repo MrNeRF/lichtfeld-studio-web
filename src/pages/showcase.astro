@@ -27,7 +27,51 @@ const description =
     </header>
     <div class="gallery-layout">
       <section id="player" aria-label="3D scene viewer" tabindex="-1">
-        <button type="button" id="exit-fullscreen" class="action-btn action-btn--secondary">Exit fullscreen</button>
+        <button
+          type="button"
+          id="fullscreen"
+          class="stage-fullscreen-btn"
+          aria-pressed="false"
+          aria-label="Enter fullscreen"
+          title="Fullscreen (F)"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"></path>
+          </svg>
+          <span>Fullscreen</span>
+        </button>
+        <button
+          type="button"
+          id="exit-fullscreen"
+          class="stage-fullscreen-btn"
+          aria-label="Exit fullscreen"
+          title="Exit fullscreen (Esc)"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 8h5V3M21 8h-5V3M8 21v-5H3M16 21v-5h5"></path>
+          </svg>
+          <span>Exit fullscreen</span>
+        </button>
         <div id="screen" data-surface="dark"></div>
         <section id="browse" aria-labelledby="browse-heading" hidden>
           <header>
@@ -59,9 +103,6 @@ const description =
           <div class="scene-actions">
             <button class="action-btn action-btn--secondary" type="button" id="share">
               <i class="bi bi-link-45deg" aria-hidden="true"></i> Copy link
-            </button>
-            <button class="action-btn action-btn--secondary" type="button" id="fullscreen" aria-pressed="false">
-              <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Fullscreen
             </button>
             <a
               class="action-btn action-btn--secondary"
@@ -127,8 +168,8 @@ const description =
             <summary>Keyboard shortcuts</summary>
             <dl>
               <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Switch scenes</dd>
-              <dt><kbd>F</kbd></dt><dd>Fullscreen / Focus</dd>
-              <dt><kbd>Esc</kbd></dt><dd>Close browse / Exit focus</dd>
+              <dt><kbd>F</kbd></dt><dd>Toggle fullscreen</dd>
+              <dt><kbd>Esc</kbd></dt><dd>Close browse / Exit fullscreen</dd>
             </dl>
           </details>
         </div>
@@ -187,10 +228,8 @@ const description =
   :root.showcase-focus-open {
     overflow: hidden;
   }
-  /* The forgiving selector list keeps Focus usable on browsers without :fullscreen. */
+  /* Keep CSS fullscreen usable on browsers without :fullscreen. */
   :is(#showcase #player:fullscreen, #showcase[data-focus="true"] #player) {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
     width: 100%;
     height: 100%;
     aspect-ratio: auto;
@@ -214,28 +253,46 @@ const description =
     border: 0;
   }
 
-  #showcase #exit-fullscreen {
+  #showcase .stage-fullscreen-btn {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 20;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    color: #f7faff;
+    background: rgb(23 26 33 / 0.78);
+    border: 1px solid rgb(255 255 255 / 0.16);
+    border-radius: var(--radius-pill);
+    backdrop-filter: blur(18px) saturate(1.35);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      0 4px 16px rgb(0 0 0 / 0.22);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #showcase .stage-fullscreen-btn:hover {
+    background: rgb(23 26 33 / 0.92);
+  }
+  #showcase .stage-fullscreen-btn:focus-visible {
+    outline: 2px solid #f7faff;
+    outline-offset: 2px;
+  }
+  #showcase #exit-fullscreen,
+  #showcase:not([data-state="ready"]) #fullscreen,
+  #showcase[data-view="browse"] .stage-fullscreen-btn,
+  :is(#showcase #player:fullscreen, #showcase[data-focus="true"] #player) #fullscreen {
     display: none;
   }
-  :is(#showcase #player:fullscreen, #showcase[data-focus="true"] #player) #exit-fullscreen {
-    display: flex;
-    grid-row: 1;
-    justify-self: end;
-    margin-right: env(safe-area-inset-right);
-    min-height: 2.75rem;
-    color: var(--color-text-light);
-    background: var(--stage-bg);
-    border: 0;
-  }
-  #showcase[data-focus="true"] #exit-fullscreen {
-    padding-top: calc(0.6rem + env(safe-area-inset-top));
-  }
-  :is(#showcase #player:fullscreen, #showcase[data-focus="true"] #player) :is(#screen, #browse) {
-    grid-row: 2;
-    position: relative;
-    inset: auto;
-    height: 100%;
-    min-height: 0;
+  :is(#showcase #player:fullscreen, #showcase[data-focus="true"] #player) #exit-fullscreen:not([data-view="browse"] *) {
+    display: inline-flex;
+    top: max(0.75rem, env(safe-area-inset-top));
+    right: max(0.75rem, env(safe-area-inset-right));
   }
   .scene-image {
     object-fit: cover;
@@ -328,6 +385,12 @@ const description =
     border: 2px solid var(--card-border);
     border-top-color: currentColor;
     animation: gallery-spin 1s linear infinite;
+  }
+  .scene-loading-progress:empty {
+    display: none;
+  }
+  .scene-loading-progress {
+    font-variant-numeric: tabular-nums;
   }
   @keyframes gallery-spin {
     to {
@@ -546,6 +609,7 @@ const description =
     color: var(--color-primary-link);
   }
   #showcase #browse {
+    z-index: 30;
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--page-bg);
@@ -798,6 +862,7 @@ const description =
     }
   }
   @media (max-width: 991.98px), (pointer: coarse) {
+    #showcase .stage-fullscreen-btn,
     .stepper-btn,
     .scene-actions .action-btn {
       min-width: 2.75rem;
@@ -825,7 +890,8 @@ const description =
     }
     #showcase #player {
       width: 100%;
-      aspect-ratio: 16/10;
+      height: clamp(320px, 60dvh, 520px);
+      aspect-ratio: auto;
     }
     #showcase[data-view="browse"] #player {
       z-index: 60;
@@ -851,14 +917,11 @@ const description =
   }
   @media (max-width: 991.98px) and (orientation: landscape) {
     #showcase #player {
-      height: clamp(14rem, calc(100svh - var(--nav-height) - 2rem), 26rem);
+      height: calc(100dvh - var(--nav-height));
       aspect-ratio: auto;
     }
   }
   @media (max-width: 991.98px) and (max-height: 480px) and (orientation: landscape) {
-    #showcase #player {
-      height: clamp(14rem, calc(100svh - var(--nav-height) - 4.25rem), 26rem);
-    }
     .gallery-info {
       display: flex;
       flex-direction: column;

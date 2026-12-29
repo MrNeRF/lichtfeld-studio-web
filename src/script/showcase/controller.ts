@@ -1,5 +1,5 @@
 import { ANALYTICS_EVENTS, trackEvent } from "@/utils/analytics";
-import { listenToShowcaseBridge } from "./bridge";
+import { listenToShowcaseBridge, postShowcaseHostState } from "./bridge";
 import {
   fetchShowcaseFeed,
   formatPublishedDate,
@@ -23,6 +23,8 @@ import {
 
 const mobileQuery = "(max-width: 767.98px), (pointer: coarse)";
 const drawerMediaQuery = "(max-width: 991.98px)";
+const LOAD_INACTIVITY_TIMEOUT_MS = 45_000;
+const LOAD_MAX_TIMEOUT_MS = 300_000;
 
 function tapToLoad() {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
@@ -52,6 +54,8 @@ function createPlayer(
   screen: HTMLElement,
   origin: string,
   unavailable: (item: ShowcaseItem, removed: boolean) => void,
+  isImmersive: () => boolean,
+  onFullscreen: (event: "fullscreen_toggle" | "fullscreen_enter" | "fullscreen_exit") => void,
 ) {
   let item: ShowcaseItem | undefined;
   let frame: HTMLIFrameElement | undefined;
@@ -62,6 +66,12 @@ function createPlayer(
   let restoreRecoveryFocus = false;
   const veil = element("div", "scene-veil");
   const prompt = element("div", "scene-prompt");
+  const progressLabel = element("span", "scene-loading-progress");
+  progressLabel.setAttribute("aria-hidden", "true");
+
+  function syncHostState(immersive: boolean) {
+    if (frame && item) postShowcaseHostState(origin, frame, item.id, { fullscreenOwner: "host", immersive });
+  }
 
   function stop() {
     observer?.disconnect();
@@ -85,8 +95,11 @@ function createPlayer(
 
   function loading() {
     screen.dataset.phase = "loading";
-    const label = element("span", "scene-loading", "Loading 3D scene…");
-    label.setAttribute("role", "status");
+    const label = element("span", "scene-loading");
+    const status = element("span", "scene-loading-status", "Loading 3D scene…");
+    status.setAttribute("role", "status");
+    progressLabel.textContent = "";
+    label.replaceChildren(status, progressLabel);
     prompt.replaceChildren(label);
   }
 
@@ -116,12 +129,23 @@ function createPlayer(
 
   function mount() {
     if (!item || frame) return;
+    const loadStartedAt = Date.now();
+    function resetLoadTimer() {
+      window.clearTimeout(timer);
+      const remainingBudget = LOAD_MAX_TIMEOUT_MS - (Date.now() - loadStartedAt);
+      if (remainingBudget <= 0) return fail("timeout");
+      timer = window.setTimeout(() => fail("timeout"), Math.min(LOAD_INACTIVITY_TIMEOUT_MS, remainingBudget));
+    }
+
     observer?.disconnect();
     observer = undefined;
     const focusViewer = prompt.contains(document.activeElement);
     loading();
     const { id, title, embed_url } = item;
     frame = element("iframe", "scene-frame");
+    frame.addEventListener("load", (event) => {
+      if (event.currentTarget === frame) syncHostState(isImmersive());
+    });
     frame.addEventListener("focus", () => {
       frameHadFocus = true;
     });
@@ -134,9 +158,18 @@ function createPlayer(
     frame.allowFullscreen = true;
     frame.referrerPolicy = "no-referrer";
     frame.src = embed_url;
-    detach = listenToShowcaseBridge(origin, frame, id, ({ event, code }) => {
+    detach = listenToShowcaseBridge(origin, frame, id, ({ event, code, progress }) => {
       if (!item) return;
-      if (code === "publication_removed") {
+      if (event === "fullscreen_toggle" || event === "fullscreen_enter" || event === "fullscreen_exit") {
+        onFullscreen(event);
+      } else if (event === "loading" || event === "progress") {
+        if (screen.dataset.phase !== "loading") return;
+        resetLoadTimer();
+        if (event === "loading") syncHostState(isImmersive());
+        if (typeof progress === "number" && progress > 0 && progress < 1) {
+          progressLabel.textContent = `${Math.round(progress * 100)}%`;
+        }
+      } else if (code === "publication_removed") {
         unavailable(item, true);
       } else if (event === "unavailable" && !code) {
         stop();
@@ -147,14 +180,16 @@ function createPlayer(
         unavailable(item, false);
       } else if (event === "error" || event === "unavailable") {
         fail(code);
-      } else if (event === "ready" && screen.dataset.phase !== "ready") {
+      } else if (event === "ready") {
+        syncHostState(isImmersive());
+        if (screen.dataset.phase === "ready") return;
         window.clearTimeout(timer);
         screen.dataset.phase = "ready";
         veil.inert = true;
         trackEvent(ANALYTICS_EVENTS.viewerFirstFrame, { scene: id });
       }
     });
-    timer = window.setTimeout(() => fail("timeout"), 45_000);
+    resetLoadTimer();
     screen.insertBefore(frame, veil);
     if (focusViewer) stage.focus({ preventScroll: true });
   }
@@ -197,7 +232,7 @@ function createPlayer(
     if (screen.dataset.phase === "revalidating") fail();
   }
 
-  return { show, clear, finishRevalidation };
+  return { show, clear, finishRevalidation, syncHostState };
 }
 
 function navigateCards(event: KeyboardEvent) {
@@ -233,7 +268,13 @@ export function initShowcase(root: HTMLElement) {
   const canonicalBase = resolveCanonicalShowcaseUrl(root.dataset.canonicalUrl);
   const stage = get("player");
   const screen = get("screen");
-  const player = createPlayer(stage, screen, new URL(feedUrl).origin, handleUnavailable);
+  const player = createPlayer(stage, screen, new URL(feedUrl).origin, handleUnavailable, isImmersive, (event) => {
+    if (event === "fullscreen_exit") {
+      if (isImmersive()) exitImmersive();
+    } else if (event === "fullscreen_toggle" || !isImmersive()) {
+      void toggleFullscreen();
+    }
+  });
   const removedKeys = new Set<string>();
 
   const rail = get("rail");
@@ -253,7 +294,11 @@ export function initShowcase(root: HTMLElement) {
   const shareFallbackClose = get<HTMLButtonElement>("share-fallback-close");
   const fullscreen = get<HTMLButtonElement>("fullscreen");
   const exit = get("exit-fullscreen");
-  const nativeFullscreen = Boolean(document.fullscreenEnabled && stage.requestFullscreen);
+  const nativeFullscreen = Boolean(
+    document.fullscreenEnabled &&
+    typeof stage.requestFullscreen === "function" &&
+    typeof document.exitFullscreen === "function",
+  );
   const shareButton = get("share");
   const description = get("description");
   const descriptionToggle = get("description-toggle");
@@ -631,32 +676,40 @@ export function initShowcase(root: HTMLElement) {
     }
   }
 
-  if (!nativeFullscreen) {
-    fullscreen.replaceChildren(element("span", "focus-label", "Focus"));
-    exit.textContent = "Exit focus";
+  function isNativeImmersive() {
+    return Boolean(document.fullscreenElement && stage.contains(document.fullscreenElement));
+  }
+
+  function isImmersive() {
+    return Boolean(root.dataset.focus === "true" || isNativeImmersive());
   }
 
   let immersiveScene: string | undefined;
   function syncImmersive(entered: boolean) {
     fullscreen.setAttribute("aria-pressed", String(entered));
+    player.syncHostState(entered);
     if (entered === Boolean(immersiveScene)) return;
     const scene = active?.id ?? immersiveScene;
     immersiveScene = entered ? scene : undefined;
     if (scene) trackEvent(ANALYTICS_EVENTS.showcaseFullscreenToggled, { scene });
   }
 
-  function setFocusMode(entered: boolean) {
+  function setFocusLayout(entered: boolean) {
     if (entered) root.dataset.focus = "true";
     else delete root.dataset.focus;
     document.documentElement.classList.toggle("showcase-focus-open", entered);
     syncBrowseModalState();
+  }
+
+  function setFocusMode(entered: boolean) {
+    setFocusLayout(entered);
     syncImmersive(entered);
     (entered ? exit : fullscreen).focus({ preventScroll: true });
   }
 
   function exitImmersive() {
-    if (root.dataset.focus) setFocusMode(false);
-    if (document.fullscreenElement && stage.contains(document.fullscreenElement)) {
+    if (root.dataset.focus === "true") setFocusMode(false);
+    if (isNativeImmersive() && typeof document.exitFullscreen === "function") {
       void document.exitFullscreen().catch(() => {});
     }
   }
@@ -664,20 +717,30 @@ export function initShowcase(root: HTMLElement) {
   async function toggleFullscreen() {
     if (fullscreenPending || !active) return;
     setBrowse(false, false);
+    if (root.dataset.focus === "true") {
+      setFocusMode(false);
+      return;
+    }
+    if (isNativeImmersive()) {
+      fullscreenPending = true;
+      try {
+        await document.exitFullscreen().catch(() => {});
+      } finally {
+        fullscreenPending = false;
+      }
+      return;
+    }
     if (!nativeFullscreen) {
-      setFocusMode(!root.dataset.focus);
+      setFocusMode(true);
       return;
     }
     fullscreenPending = true;
     const version = selectionVersion;
     try {
-      if (document.fullscreenElement === stage) await document.exitFullscreen();
-      else {
-        await stage.requestFullscreen();
-        if (version !== selectionVersion) exitImmersive();
-      }
+      await stage.requestFullscreen();
+      if (version !== selectionVersion) exitImmersive();
     } catch {
-      if (version === selectionVersion) notify("Fullscreen is unavailable on this device.");
+      if (version === selectionVersion && active) setFocusMode(true);
     } finally {
       fullscreenPending = false;
     }
@@ -685,15 +748,24 @@ export function initShowcase(root: HTMLElement) {
   fullscreen.addEventListener("click", toggleFullscreen);
   exit.addEventListener("click", toggleFullscreen);
   document.addEventListener("fullscreenchange", () => {
-    const entered = document.fullscreenElement === stage;
+    const entered = isNativeImmersive();
     if (entered && !active) {
       exitImmersive();
       return;
     }
-    if (!nativeFullscreen) return;
-    if (entered) stage.appendChild(toast);
-    else if (toast.parentElement === stage) root.appendChild(toast);
-    syncImmersive(entered);
+    const focused = document.activeElement;
+    if (entered) {
+      if (root.dataset.focus === "true") setFocusLayout(false);
+      stage.appendChild(toast);
+      syncImmersive(true);
+      if (focused === fullscreen || focused === stage) exit.focus({ preventScroll: true });
+    } else {
+      if (toast.parentElement === stage) root.appendChild(toast);
+      if (root.dataset.focus !== "true") {
+        syncImmersive(false);
+        if (active && (focused === exit || focused === document.body)) fullscreen.focus({ preventScroll: true });
+      }
+    }
   });
 
   syncBrowseModalState();
@@ -745,7 +817,7 @@ export function initShowcase(root: HTMLElement) {
     if (isEditableTarget(target) || (target !== document.body && !root.contains(target))) return;
     if (document.querySelector('dialog[open], [role="menu"]:not([hidden], [aria-hidden="true"]), #nav-content.is-open'))
       return;
-    if (event.key === "f" && !event.repeat) {
+    if (event.key.toLowerCase() === "f" && !event.repeat) {
       event.preventDefault();
       void toggleFullscreen();
       return;

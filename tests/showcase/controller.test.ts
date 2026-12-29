@@ -46,7 +46,13 @@ class NodeStub extends EventTarget {
   crossOrigin = "";
   referrerPolicy = "";
   #src = "";
-  srcSnapshot?: { crossOrigin: string; referrerPolicy: string; sandbox: string | null; allow: string };
+  srcSnapshot?: {
+    crossOrigin: string;
+    referrerPolicy: string;
+    sandbox: string | null;
+    allow: string;
+    allowFullscreen: boolean;
+  };
   get src() {
     return this.#src;
   }
@@ -57,10 +63,11 @@ class NodeStub extends EventTarget {
       referrerPolicy: this.referrerPolicy,
       sandbox: this.attributes.sandbox ?? null,
       allow: this.allow,
+      allowFullscreen: this.allowFullscreen,
     };
   }
   href = "";
-  contentWindow = {};
+  contentWindow = { postMessage: vi.fn() };
   top = 0;
   isContentEditable = false;
   get tagName() {
@@ -136,7 +143,7 @@ class NodeStub extends EventTarget {
   click() {
     dispatch(this, "click");
   }
-  requestFullscreen() {
+  async requestFullscreen() {
     Object.assign(document, { fullscreenElement: this });
     dispatch(document, "fullscreenchange");
   }
@@ -153,6 +160,7 @@ async function setup({
   offscreen = false,
   error = false,
   fullscreenEnabled = true,
+  missingFullscreenMethod = "",
 } = {}) {
   vi.useFakeTimers();
   const nodes = Object.fromEntries([...page.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => [id, new NodeStub()]));
@@ -200,8 +208,14 @@ async function setup({
   for (const node of [header, main, inertSibling]) body.appendChild(node);
   main.appendChild(root);
   for (const id of ["rail", "player", "gallery-message", "announcement", "feedback"]) root.appendChild(nodes[id]);
-  for (const id of ["exit-fullscreen", "screen", "browse"]) nodes.player.appendChild(nodes[id]);
-  for (const id of ["scene-stepper", "more-grid", "browse-toggle", "fullscreen", "share", "description-toggle"]) {
+  for (const id of ["fullscreen", "exit-fullscreen", "screen", "browse"]) nodes.player.appendChild(nodes[id]);
+  for (const id of ["fullscreen", "exit-fullscreen"]) {
+    nodes[id].appendChild(new NodeStub("svg"));
+    nodes[id].appendChild(
+      Object.assign(new NodeStub("span"), { textContent: id === "fullscreen" ? "Fullscreen" : "Exit fullscreen" }),
+    );
+  }
+  for (const id of ["scene-stepper", "more-grid", "browse-toggle", "share", "description-toggle"]) {
     nodes.rail.appendChild(nodes[id]);
   }
   const doc = Object.assign(new EventTarget(), {
@@ -219,6 +233,8 @@ async function setup({
       dispatch(doc, "fullscreenchange");
     }),
   });
+  if (missingFullscreenMethod === "request") Object.assign(nodes.player, { requestFullscreen: undefined });
+  if (missingFullscreenMethod === "exit") Object.assign(doc, { exitFullscreen: undefined });
   const pushState = vi.fn((_: unknown, __: string, url: URL) => {
     location.href = url.href;
   });
@@ -249,8 +265,18 @@ async function setup({
   vi.stubGlobal("getComputedStyle", () => ({ gridTemplateColumns: "300px" }));
   await initShowcase(root as unknown as HTMLElement);
   const frame = () => nodes.screen.querySelector("iframe");
-  const message = (event: string, id = first.id, source = frame().contentWindow, code?: string) =>
-    dispatch(win, "message", { source, origin, data: { type: "lichtfeld.showcase.v1", id, event, code } });
+  const message = (event: string, id = first.id, source = frame().contentWindow, code?: string, progress?: number) =>
+    dispatch(win, "message", {
+      source,
+      origin,
+      data: {
+        type: "lichtfeld.showcase.v1",
+        id,
+        event,
+        ...(code === undefined ? {} : { code }),
+        ...(progress === undefined ? {} : { progress }),
+      },
+    });
   const refresh = async (next: typeof items) => {
     fetch.mockResolvedValueOnce(Response.json({ version: 1, items: next }));
     await vi.advanceTimersByTimeAsync(15_000);
@@ -425,6 +451,57 @@ describe("showcase runtime", () => {
     expect(fetch.mock.calls[1][1].signal?.aborted).toBe(true);
   });
 
+  it("extends loading on heartbeats without changing the live status or restarting after ready", async () => {
+    const { nodes, frame, message } = await setup();
+    const viewer = frame();
+    const loading = nodes.screen.querySelector(".scene-loading");
+    const status = loading.querySelector(".scene-loading-status");
+    const progress = loading.querySelector(".scene-loading-progress");
+    expect(status.attributes.role).toBe("status");
+    expect(progress.attributes["aria-hidden"]).toBe("true");
+    for (const value of [0, 1]) message("progress", first.id, viewer.contentWindow, undefined, value);
+    expect(progress.textContent).toBe("");
+    await vi.advanceTimersByTimeAsync(44_000);
+    message("loading", first.id, viewer.contentWindow, undefined, 0.126);
+    expect(progress.textContent).toBe("13%");
+    await vi.advanceTimersByTimeAsync(44_000);
+    message("progress", first.id, viewer.contentWindow, undefined, 0.75);
+    await vi.advanceTimersByTimeAsync(44_000);
+    expect(nodes.screen.dataset.phase).toBe("loading");
+    expect(progress.textContent).toBe("75%");
+    expect(nodes.screen.querySelector(".scene-loading-status")).toBe(status);
+    expect(status.textContent).toBe("Loading 3D scene…");
+    message("ready");
+    message("loading");
+    message("progress", first.id, viewer.contentWindow, undefined, 0.99);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(progress.textContent).toBe("75%");
+    expect(nodes.screen.dataset.phase).toBe("ready");
+    expect(frame()).toBe(viewer);
+  });
+
+  it("stops at five minutes despite continuing heartbeats and gives retry a fresh budget", async () => {
+    const { nodes, frame, message } = await setup();
+    const original = frame();
+    for (let i = 0; i < 7; i++) {
+      await vi.advanceTimersByTimeAsync(40_000);
+      message(i % 2 ? "loading" : "progress");
+    }
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(frame()).toBe(original);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(frame()).toBeUndefined();
+    expect(nodes.screen.dataset.phase).toBe("failed");
+    nodes.screen.querySelector("button").click();
+    await vi.advanceTimersByTimeAsync(44_999);
+    message("progress", first.id, original.contentWindow);
+    message("progress", first.id, frame().contentWindow, undefined, 1.1);
+    message("loading", second.id);
+    expect(nodes.screen.dataset.phase).toBe("loading");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(nodes.screen.dataset.phase).toBe("failed");
+  });
+
   it("offers viewer retry and standalone access on timeout or a bridge failure", async () => {
     const { nodes, frame, message, track } = await setup();
     const old = frame();
@@ -492,12 +569,17 @@ describe("showcase runtime", () => {
     doc.dispatchEvent(modEvent);
     expect(frame().src).toBe(first.embed_url);
     // Shift+F or repeated f must NOT toggle fullscreen
-    dispatch(doc, "keydown", { key: "F", shiftKey: true });
-    expect(doc.fullscreenElement).toBeNull();
+    for (const modifier of ["shiftKey", "ctrlKey", "metaKey", "altKey"]) {
+      dispatch(doc, "keydown", { key: "F", [modifier]: true });
+      expect(doc.fullscreenElement).toBeNull();
+    }
     dispatch(doc, "keydown", { key: "f", repeat: true });
     expect(doc.fullscreenElement).toBeNull();
     dispatch(doc, "keydown", { key: "f" });
     expect(doc.fullscreenElement).toBe(nodes.player);
+    await vi.advanceTimersByTimeAsync(0);
+    dispatch(doc, "keydown", { key: "F" });
+    expect(doc.fullscreenElement).toBeNull();
   });
 
   it("does not corrupt history or show stale fallback when clipboard fails after switching scenes", async () => {
@@ -560,6 +642,157 @@ describe("showcase runtime", () => {
     doc.fullscreenElement = nodes.player;
     dispatch(doc, "fullscreenchange");
     expect(doc.exitFullscreen).toHaveBeenCalled();
+  });
+});
+
+describe("showcase fullscreen ownership", () => {
+  const hostState = (immersive: boolean, id = first.id) => [
+    { type: "lichtfeld.showcase.v1", id, event: "host_state", fullscreenOwner: "host", immersive },
+    origin,
+  ];
+
+  it("advertises ownership on load, loading, ready and native changes while preserving viewer identity", async () => {
+    const { nodes, doc, frame, message, root } = await setup();
+    const viewer = frame();
+    const post = viewer.contentWindow.postMessage;
+    dispatch(viewer, "load");
+    message("loading");
+    message("ready");
+    expect(post.mock.calls).toStrictEqual([hostState(false), hostState(false), hostState(false)]);
+    nodes.fullscreen.focus();
+    nodes.fullscreen.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.activeElement).toBe(nodes["exit-fullscreen"]);
+    expect(nodes.feedback.parent).toBe(nodes.player);
+    expect(nodes.fullscreen.attributes["aria-pressed"]).toBe("true");
+    expect(post.mock.calls.at(-1)).toStrictEqual(hostState(true));
+    message("fullscreen_enter");
+    expect(doc.exitFullscreen).not.toHaveBeenCalled();
+    nodes["exit-fullscreen"].click();
+    expect(nodes.feedback.parent).toBe(root);
+    expect(doc.activeElement).toBe(nodes.fullscreen);
+    expect(nodes.fullscreen.attributes["aria-pressed"]).toBe("false");
+    expect(post.mock.calls.at(-1)).toStrictEqual(hostState(false));
+    expect(frame()).toBe(viewer);
+  });
+
+  it("accepts commands only from the active viewer and handles idempotent CSS entry and exit", async () => {
+    const { nodes, frame, message, root, win } = await setup({ fullscreenEnabled: false });
+    const stale = frame();
+    nodes["scene-next"].click();
+    const viewer = frame();
+    const post = viewer.contentWindow.postMessage;
+    dispatch(stale, "load");
+    message("fullscreen_toggle", second.id, stale.contentWindow);
+    message("fullscreen_enter", first.id);
+    message("fullscreen_enter", second.id, viewer.contentWindow, "timeout");
+    dispatch(win, "message", {
+      source: viewer.contentWindow,
+      origin: origin + ".example",
+      data: { type: "lichtfeld.showcase.v1", id: second.id, event: "fullscreen_toggle" },
+    });
+    message("fullscreen_exit", second.id);
+    expect(root.dataset.focus).toBeUndefined();
+    expect(post).not.toHaveBeenCalled();
+    nodes["browse-toggle"].click();
+    message("fullscreen_enter", second.id);
+    expect(nodes.browse.hidden).toBe(true);
+    message("fullscreen_enter", second.id);
+    expect(root.dataset.focus).toBe("true");
+    message("ready", second.id);
+    message("fullscreen_exit", second.id);
+    message("fullscreen_exit", second.id);
+    expect(root.dataset.focus).toBeUndefined();
+    message("fullscreen_toggle", second.id);
+    expect(root.dataset.focus).toBe("true");
+    message("fullscreen_toggle", second.id);
+    expect(post.mock.calls).toStrictEqual([true, true, false, true, false].map((value) => hostState(value, second.id)));
+  });
+
+  it.each([{ fullscreenEnabled: false }, { missingFullscreenMethod: "request" }, { missingFullscreenMethod: "exit" }])(
+    "keeps both labels and icons with incomplete fullscreen support %o",
+    async (options) => {
+      const { root, nodes, doc } = await setup(options);
+      nodes.fullscreen.click();
+      expect(root.dataset.focus).toBe("true");
+      expect(doc.fullscreenElement).toBeNull();
+      nodes["exit-fullscreen"].click();
+      expect(root.dataset.focus).toBeUndefined();
+      for (const id of ["fullscreen", "exit-fullscreen"]) {
+        expect(nodes[id].querySelector("svg")).toBeDefined();
+        expect(nodes[id].querySelector("span").textContent).toBe(
+          id === "fullscreen" ? "Fullscreen" : "Exit fullscreen",
+        );
+      }
+    },
+  );
+
+  it.each(["throw", "reject"])(
+    "falls back when native entry fails (%s) and clears CSS on native entry",
+    async (failure) => {
+      const { nodes, root, doc, frame, track } = await setup();
+      const request = vi.spyOn(nodes.player, "requestFullscreen").mockImplementationOnce(() => {
+        if (failure === "throw") throw new Error("unsupported");
+        return Promise.reject(new Error("denied"));
+      });
+      nodes.fullscreen.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(root.dataset.focus).toBe("true");
+      expect(nodes.rail.inert).toBe(true);
+      expect(nodes.feedback.textContent).toBe("");
+      expect(doc.activeElement).toBe(nodes["exit-fullscreen"]);
+      dispatch(doc, "fullscreenchange");
+      expect(nodes.fullscreen.attributes["aria-pressed"]).toBe("true");
+      await nodes.player.requestFullscreen();
+      expect(root.dataset.focus).toBeUndefined();
+      expect(nodes.rail.inert).toBe(false);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(track.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.showcaseFullscreenToggled)).toHaveLength(1);
+      expect(frame().contentWindow.postMessage.mock.calls).toStrictEqual([hostState(true), hostState(true)]);
+    },
+  );
+
+  it("recognizes descendant fullscreen, handles exit rejection, and restores focus on browser exit", async () => {
+    const { nodes, doc, frame, message } = await setup();
+    nodes.player.focus();
+    await frame().requestFullscreen();
+    expect(doc.activeElement).toBe(nodes["exit-fullscreen"]);
+    expect(nodes.feedback.parent).toBe(nodes.player);
+    doc.exitFullscreen.mockRejectedValueOnce(new Error("denied"));
+    nodes["exit-fullscreen"].click();
+    nodes["exit-fullscreen"].click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.exitFullscreen).toHaveBeenCalledOnce();
+    expect(nodes.fullscreen.attributes["aria-pressed"]).toBe("true");
+    doc.body.focus();
+    message("fullscreen_exit");
+    expect(doc.fullscreenElement).toBeNull();
+    expect(doc.activeElement).toBe(nodes.fullscreen);
+  });
+
+  it.each(["resolve", "reject"])("ignores duplicate and stale requests after a scene switch (%s)", async (result) => {
+    const { root, nodes, doc, message } = await setup();
+    let finish!: () => void;
+    const request = vi.spyOn(nodes.player, "requestFullscreen").mockImplementation(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          finish = () => {
+            if (result === "reject") return reject(new Error("denied"));
+            doc.fullscreenElement = nodes.player;
+            dispatch(doc, "fullscreenchange");
+            resolve();
+          };
+        }),
+    );
+    message("fullscreen_toggle");
+    nodes.fullscreen.click();
+    expect(request).toHaveBeenCalledOnce();
+    nodes["scene-next"].click();
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.fullscreenElement).toBeNull();
+    expect(root.dataset.focus).toBeUndefined();
+    expect(nodes.feedback.textContent).toBe("");
   });
 });
 
@@ -863,6 +1096,7 @@ describe("showcase lifecycle and interaction", () => {
       referrerPolicy: "no-referrer",
       sandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-pointer-lock",
       allow: "fullscreen",
+      allowFullscreen: true,
     });
     expect(iframe.attributes.sandbox).not.toMatch(/allow-top-navigation|allow-modals|allow-forms|allow-downloads/);
     expect(iframe.allow).toBe("fullscreen");

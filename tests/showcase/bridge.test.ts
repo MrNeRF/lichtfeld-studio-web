@@ -93,5 +93,9 @@ describe("portal viewer bridge", () => {
     expect(postMessage).not.toHaveBeenCalled();
     postShowcaseHostState(origin, iframe, first.id, { ...state, extra: true } as typeof state);
     expect(postMessage.mock.calls).toStrictEqual([[{ ...payload, event: "host_state", ...state }, origin]]);
+    postMessage.mockImplementationOnce(() => {
+      throw new Error("detached");
+    });
+    expect(() => postShowcaseHostState(origin, iframe, first.id, state)).not.toThrow();
   });
 });

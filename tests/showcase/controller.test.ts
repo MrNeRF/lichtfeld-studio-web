@@ -469,13 +469,31 @@ describe("showcase runtime", () => {
     await vi.advanceTimersByTimeAsync(44_000);
     expect(nodes.screen.dataset.phase).toBe("loading");
     expect(progress.textContent).toBe("75%");
+    message("progress", first.id, viewer.contentWindow, undefined, 1);
+    expect(progress.textContent).toBe("");
     expect(nodes.screen.querySelector(".scene-loading-status")).toBe(status);
     expect(status.textContent).toBe("Loading 3D scene…");
     message("ready");
     message("loading");
     message("progress", first.id, viewer.contentWindow, undefined, 0.99);
     await vi.advanceTimersByTimeAsync(300_000);
-    expect(progress.textContent).toBe("75%");
+    expect(progress.textContent).toBe("");
+    expect(nodes.screen.dataset.phase).toBe("ready");
+    expect(frame()).toBe(viewer);
+  });
+
+  it("completes the ready transition and clears the timer even if host_state postMessage throws", async () => {
+    const { nodes, frame, message, track } = await setup();
+    const viewer = frame();
+    viewer.contentWindow.postMessage.mockImplementation(() => {
+      throw new Error("transport closed");
+    });
+    expect(() => message("loading", first.id, viewer.contentWindow, undefined, 0.4)).not.toThrow();
+    expect(() => message("ready")).not.toThrow();
+    expect(nodes.screen.dataset.phase).toBe("ready");
+    expect(nodes.screen.querySelector(".scene-veil").inert).toBe(true);
+    expect(track.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.viewerFirstFrame)).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(nodes.screen.dataset.phase).toBe("ready");
     expect(frame()).toBe(viewer);
   });
@@ -696,7 +714,12 @@ describe("showcase fullscreen ownership", () => {
     expect(post).not.toHaveBeenCalled();
     nodes["browse-toggle"].click();
     message("fullscreen_enter", second.id);
-    expect(nodes.browse.hidden).toBe(true);
+    message("fullscreen_toggle", second.id);
+    expect(nodes.browse.hidden).toBe(false);
+    expect(root.dataset.focus).toBeUndefined();
+    nodes["browse-close"].click();
+    message("fullscreen_enter", second.id);
+    expect(root.dataset.focus).toBe("true");
     message("fullscreen_enter", second.id);
     expect(root.dataset.focus).toBe("true");
     message("ready", second.id);
@@ -793,6 +816,89 @@ describe("showcase fullscreen ownership", () => {
     expect(doc.fullscreenElement).toBeNull();
     expect(root.dataset.focus).toBeUndefined();
     expect(nodes.feedback.textContent).toBe("");
+  });
+
+  it.each([
+    ["exit", "resolve"],
+    ["exit", "reject"],
+    ["escape", "resolve"],
+    ["escape", "reject"],
+    ["bridge_exit", "resolve"],
+    ["bridge_exit", "reject"],
+    ["browse", "resolve"],
+    ["browse", "reject"],
+  ] as const)("cancels a pending native fullscreen request on %s (%s)", async (cancelVia, result) => {
+    const { root, nodes, doc, message } = await setup();
+    let finish!: () => void;
+    vi.spyOn(nodes.player, "requestFullscreen").mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          finish = () => {
+            if (result === "reject") return reject(new Error("denied"));
+            doc.fullscreenElement = nodes.player;
+            dispatch(doc, "fullscreenchange");
+            resolve();
+          };
+        }),
+    );
+    nodes.fullscreen.click();
+    if (cancelVia === "exit") nodes["exit-fullscreen"].click();
+    else if (cancelVia === "escape") dispatch(doc, "keydown", { key: "Escape" });
+    else if (cancelVia === "bridge_exit") message("fullscreen_exit");
+    else nodes["browse-toggle"].click();
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.fullscreenElement).toBeNull();
+    expect(root.dataset.focus).toBeUndefined();
+  });
+
+  it.each(["resolve", "reject"] as const)(
+    "cancels a pending native fullscreen request across same-scene fail and retry (%s)",
+    async (result) => {
+      const { root, nodes, doc, message } = await setup();
+      let finish!: () => void;
+      vi.spyOn(nodes.player, "requestFullscreen").mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            finish = () => {
+              if (result === "reject") return reject(new Error("denied"));
+              doc.fullscreenElement = nodes.player;
+              dispatch(doc, "fullscreenchange");
+              resolve();
+            };
+          }),
+      );
+      nodes.fullscreen.click();
+      message("error", first.id, undefined, "viewer_unavailable");
+      nodes.screen.querySelector("button").click();
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(doc.fullscreenElement).toBeNull();
+      expect(root.dataset.focus).toBeUndefined();
+    },
+  );
+
+  it("moves focus inside fullscreen when triggered via F from the rail and restores it on exit", async () => {
+    const { nodes, doc } = await setup();
+    nodes.share.focus();
+    dispatch(doc, "keydown", { key: "f" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.fullscreenElement).toBe(nodes.player);
+    expect(doc.activeElement).toBe(nodes["exit-fullscreen"]);
+    nodes["exit-fullscreen"].click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.fullscreenElement).toBeNull();
+    expect(doc.activeElement).toBe(nodes.share);
+
+    // Falls back to #fullscreen if the original rail invoker becomes hidden or detached.
+    nodes["scene-next"].focus();
+    dispatch(doc, "keydown", { key: "f" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.activeElement).toBe(nodes["exit-fullscreen"]);
+    nodes["scene-next"].hidden = true;
+    nodes["exit-fullscreen"].click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.activeElement).toBe(nodes.fullscreen);
   });
 });
 

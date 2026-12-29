@@ -255,8 +255,8 @@ const description =
 
   #showcase .stage-fullscreen-btn {
     position: absolute;
-    top: 0.75rem;
-    right: 0.75rem;
+    top: max(0.75rem, env(safe-area-inset-top));
+    right: max(0.75rem, env(safe-area-inset-right));
     z-index: 20;
     display: inline-flex;
     align-items: center;

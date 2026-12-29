@@ -107,8 +107,8 @@ describe("live showcase page", () => {
     const pill = page.split("#showcase .stage-fullscreen-btn {")[1].split("}")[0];
     for (const style of [
       "position: absolute",
-      "top: 0.75rem",
-      "right: 0.75rem",
+      "top: max(0.75rem, env(safe-area-inset-top))",
+      "right: max(0.75rem, env(safe-area-inset-right))",
       "z-index: 20",
       "min-height: 2.5rem",
       "color: #f7faff",

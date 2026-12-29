@@ -35,10 +35,14 @@ export function postShowcaseHostState(
   } catch {
     return;
   }
-  target.postMessage(
-    { type: protocol, id: sceneId, event: "host_state", fullscreenOwner: "host", immersive: state.immersive },
-    origin,
-  );
+  try {
+    target.postMessage(
+      { type: protocol, id: sceneId, event: "host_state", fullscreenOwner: "host", immersive: state.immersive },
+      origin,
+    );
+  } catch {
+    // Detached or cross-origin restricted frames must never break host transitions.
+  }
 }
 
 export function parseShowcaseBridgeMessage(

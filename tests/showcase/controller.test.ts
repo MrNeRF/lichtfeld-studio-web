@@ -23,7 +23,9 @@ class NodeStub extends EventTarget {
   get isConnected() {
     return document.body.contains(this as unknown as Node);
   }
-  open = false;
+  clientHeight = 0;
+  scrollHeight = 0;
+  namespaceURI = "";
   className = "";
   classList = {
     toggle: (name: string, on: boolean) => {
@@ -169,8 +171,6 @@ async function setup({
   nodes["share-fallback"].hidden = true;
   nodes.browse.appendChild(nodes["browse-close"]);
   nodes.browse.appendChild(nodes["browse-grid"]);
-  nodes["scene-stepper"].appendChild(nodes["scene-prev"]);
-  nodes["scene-stepper"].appendChild(nodes["scene-next"]);
   nodes.screen.top = offscreen ? 1000 : 0;
   const root = Object.assign(nodes.showcase, {
     dataset: {
@@ -190,7 +190,7 @@ async function setup({
     innerHeight: 900,
     matchMedia: (query: string) => ({
       get matches() {
-        return query.includes("991.98") ? drawerMatches : mobile;
+        return query === "(max-width: 1199.98px)" ? drawerMatches : mobile;
       },
       addEventListener: (_: string, fn: () => void) => drawerListeners.push(fn),
     }),
@@ -215,7 +215,7 @@ async function setup({
       Object.assign(new NodeStub("span"), { textContent: id === "fullscreen" ? "Fullscreen" : "Exit fullscreen" }),
     );
   }
-  for (const id of ["scene-stepper", "more-grid", "browse-toggle", "share", "description-toggle"]) {
+  for (const id of ["more-grid", "browse-toggle", "share", "description-toggle"]) {
     nodes.rail.appendChild(nodes[id]);
   }
   const doc = Object.assign(new EventTarget(), {
@@ -223,6 +223,7 @@ async function setup({
     querySelector: vi.fn((): NodeStub | null => null),
     body,
     createElement: (tag: string) => new NodeStub(tag),
+    createElementNS: (namespaceURI: string, tag: string) => Object.assign(new NodeStub(tag), { namespaceURI }),
     documentElement: { classList: { toggle: vi.fn() } },
     hidden: false,
     fullscreenEnabled,
@@ -418,7 +419,7 @@ describe("showcase runtime", () => {
     expect(writeText).not.toHaveBeenCalled();
     Object.assign(navigator, { share: undefined });
     nodes.share.click();
-    nodes["scene-next"].click();
+    nodes["more-grid"].children[0].click();
     await vi.advanceTimersByTimeAsync(0);
     expect(writeText).toHaveBeenCalledOnce();
     expect(nodes.feedback.textContent).toBe("");
@@ -564,14 +565,12 @@ describe("showcase runtime", () => {
     }
   });
 
-  it("supports prev/next scene stepper buttons and outer-page keyboard shortcuts", async () => {
+  it("supports outer-page keyboard shortcuts and wraps scene navigation", async () => {
     const { nodes, doc, frame } = await setup();
-    expect(nodes["scene-counter"].textContent).toBe("1 / 3");
-    expect(nodes["browse-heading"].textContent).toBe("All scenes (3)");
-    nodes["scene-next"].click();
-    expect(frame().src).toBe(second.embed_url);
-    expect(nodes["scene-counter"].textContent).toBe("2 / 3");
-    nodes["scene-prev"].click();
+    expect(nodes["browse-heading"].textContent).toBe("Browse More Scenes (3)");
+    dispatch(doc, "keydown", { key: "ArrowLeft" });
+    expect(frame().src).toBe(third.embed_url);
+    dispatch(doc, "keydown", { key: "ArrowRight" });
     expect(frame().src).toBe(first.embed_url);
     dispatch(doc, "keydown", { key: "ArrowRight" });
     expect(frame().src).toBe(second.embed_url);
@@ -640,6 +639,24 @@ describe("showcase runtime", () => {
     expect(nodes.notice.children).toHaveLength(0);
   });
 
+  it("turns the desktop overlay into a modal on narrower screens without changing the viewer", async () => {
+    const { nodes, doc, header, frame, setDrawer } = await setup();
+    const viewer = frame();
+    nodes["browse-toggle"].click();
+    expect(nodes.browse.attributes.role).toBe("region");
+    expect(nodes.rail.inert).toBe(false);
+    nodes.share.focus();
+    setDrawer(true);
+    expect(nodes.browse.attributes).toMatchObject({ role: "dialog", "aria-modal": "true" });
+    expect(doc.activeElement).toBe(nodes["browse-close"]);
+    expect(header.inert && nodes.rail.inert && nodes.screen.inert).toBe(true);
+    dispatch(doc, "keydown", { key: "Escape" });
+    expect(doc.activeElement).toBe(nodes["browse-toggle"]);
+    expect(nodes["browse-toggle"].attributes["aria-expanded"]).toBe("false");
+    expect(header.inert || nodes.rail.inert || nodes.screen.inert).toBe(false);
+    expect(frame()).toBe(viewer);
+  });
+
   it("keeps mobile browse modal inert state synchronized and restores visible focus when feed shrinks", async () => {
     const { nodes, doc, refresh, setDrawer } = await setup({ mobile: true });
     nodes["browse-toggle"].click();
@@ -697,7 +714,7 @@ describe("showcase fullscreen ownership", () => {
   it("accepts commands only from the active viewer and handles idempotent CSS entry and exit", async () => {
     const { nodes, frame, message, root, win } = await setup({ fullscreenEnabled: false });
     const stale = frame();
-    nodes["scene-next"].click();
+    nodes["more-grid"].children[0].click();
     const viewer = frame();
     const post = viewer.contentWindow.postMessage;
     dispatch(stale, "load");
@@ -810,7 +827,7 @@ describe("showcase fullscreen ownership", () => {
     message("fullscreen_toggle");
     nodes.fullscreen.click();
     expect(request).toHaveBeenCalledOnce();
-    nodes["scene-next"].click();
+    nodes["more-grid"].children[0].click();
     finish();
     await vi.advanceTimersByTimeAsync(0);
     expect(doc.fullscreenElement).toBeNull();
@@ -891,11 +908,11 @@ describe("showcase fullscreen ownership", () => {
     expect(doc.activeElement).toBe(nodes.share);
 
     // Falls back to #fullscreen if the original rail invoker becomes hidden or detached.
-    nodes["scene-next"].focus();
+    nodes["browse-toggle"].focus();
     dispatch(doc, "keydown", { key: "f" });
     await vi.advanceTimersByTimeAsync(0);
     expect(doc.activeElement).toBe(nodes["exit-fullscreen"]);
-    nodes["scene-next"].hidden = true;
+    nodes["browse-toggle"].hidden = true;
     nodes["exit-fullscreen"].click();
     await vi.advanceTimersByTimeAsync(0);
     expect(doc.activeElement).toBe(nodes.fullscreen);
@@ -927,9 +944,9 @@ describe("showcase fullscreen ownership", () => {
 
     nodes.share.focus();
     dispatch(doc, "keydown", { key: "f" });
-    nodes["scene-next"].click();
+    nodes["more-grid"].children[0].click();
     const replacement = frame();
-    expect(doc.activeElement).toBe(nodes["scene-next"]);
+    expect(doc.activeElement).toBe(nodes.player);
 
     // Promise resolves BEFORE queued entry fullscreenchange fires (WHATWG event ordering).
     resolveEnter();
@@ -939,7 +956,7 @@ describe("showcase fullscreen ownership", () => {
     // Queued entry fullscreenchange fires while exit is already in flight.
     dispatch(doc, "fullscreenchange");
     expect(replacement.contentWindow.postMessage).not.toHaveBeenCalled();
-    expect(doc.activeElement).toBe(nodes["scene-next"]);
+    expect(doc.activeElement).toBe(nodes.player);
 
     // Exit completes cleanly without firing analytics or restoring stale #share focus.
     resolveExit();
@@ -948,7 +965,7 @@ describe("showcase fullscreen ownership", () => {
     expect(root.dataset.focus).toBeUndefined();
     expect(replacement.contentWindow.postMessage).not.toHaveBeenCalled();
     expect(track).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.showcaseFullscreenToggled, expect.anything());
-    expect(doc.activeElement).toBe(nodes["scene-next"]);
+    expect(doc.activeElement).toBe(nodes.player);
     expect(nodes.fullscreen.attributes["aria-pressed"]).toBe("false");
   });
 });
@@ -962,6 +979,8 @@ describe("showcase lifecycle and interaction", () => {
     expect(frame()).toBeUndefined();
     expect(doc.fullscreenElement).toBeNull();
     expect(nodes.screen.children).toHaveLength(0);
+    expect(nodes["scene-title"].title).toBe("");
+    expect(nodes.credit.title).toBe("");
     expect(nodes.standalone.href).toBe("");
     expect(nodes["scene-title"].textContent).toBe("");
     await vi.advanceTimersByTimeAsync(0);
@@ -1044,8 +1063,8 @@ describe("showcase lifecycle and interaction", () => {
     const { nodes, doc, refresh, writeText } = await setup({ scene: "  " });
     expect(nodes.notice.children).toHaveLength(0);
     expect(doc.title).toBe(first.title + " | LichtFeld Gallery");
-    expect(nodes["scene-size"].textContent).toBe("148.3 MB stored");
-    nodes["scene-next"].click();
+    expect(nodes["scene-title"].title).toBe(first.title);
+    nodes["more-grid"].children[0].click();
     expect(doc.title).toBe(second.title + " | LichtFeld Gallery");
     await refresh([first, { ...second, title: "Renamed", description: "x".repeat(221) }]);
     expect(doc.title).toBe("Renamed | LichtFeld Gallery");
@@ -1061,23 +1080,13 @@ describe("showcase lifecycle and interaction", () => {
     dispatch(doc, "visibilitychange");
     await vi.advanceTimersByTimeAsync(0);
     expect(doc.title).toBe("Original gallery title");
-    for (const id of [
-      "scene-title",
-      "credit",
-      "format",
-      "scene-size",
-      "published",
-      "description",
-      "notice",
-      "scene-counter",
-      "more-grid",
-      "browse-grid",
-      "feedback",
-    ]) {
+    for (const id of ["scene-title", "credit", "description", "notice", "more-grid", "browse-grid", "feedback"]) {
       expect(nodes[id].children).toHaveLength(0);
       expect(nodes[id].textContent).toBe("");
     }
     expect(nodes["description-toggle"].hidden).toBe(true);
+    expect(nodes["scene-title"].title).toBe("");
+    expect(nodes.credit.title).toBe("");
     expect(nodes.standalone.href).toBe("");
     expect(nodes["share-fallback"].hidden).toBe(true);
     expect(nodes["share-fallback-url"].value).toBe("");
@@ -1146,11 +1155,25 @@ describe("showcase lifecycle and interaction", () => {
     expect(grid.children).toHaveLength(0);
     const row = rail.children[1];
     const thumb = row.querySelector("img");
-    expect(row.querySelector(".scene-meta").textContent).toBe(".licht · 115.2 MB");
+    expect(row.querySelector(".scene-excerpt").textContent).toBe(third.description);
+    expect(row.querySelector(".scene-byline").textContent).toBe("Source: " + third.credit);
     nodes["browse-toggle"].click();
     const [one, two, three] = grid.children;
     const photo = three.querySelector("img");
-    expect(one.querySelector(".scene-badge").textContent).toBe("Now viewing");
+    expect(one.attributes["aria-pressed"]).toBe("true");
+    for (const card of [one, row]) {
+      const cover = card.querySelector(".scene-cover");
+      expect(cover.querySelector(".scene-poster").querySelector("img").srcSnapshot).toMatchObject({
+        crossOrigin: "anonymous",
+        referrerPolicy: "no-referrer",
+      });
+      const eye = cover.querySelector(".scene-selected-indicator");
+      expect(eye.attributes["aria-hidden"]).toBe("true");
+      expect(eye.querySelector("svg").namespaceURI).toBe("http://www.w3.org/2000/svg");
+      expect(eye.querySelector("circle").attributes.r).toBe("3");
+      expect(eye.querySelector("path").attributes.d).toContain("M1 12");
+      expect(card.querySelector(".scene-meta, .scene-format-badge, .pill")).toBeUndefined();
+    }
     two.click();
     expect(doc.activeElement).toBe(nodes.screen.querySelector("button"));
     expect(rail.children[1]).toBe(row);
@@ -1158,7 +1181,7 @@ describe("showcase lifecycle and interaction", () => {
     nodes["browse-toggle"].click();
     expect(two.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
     expect(two.attributes["aria-pressed"]).toBe("true");
-    expect(one.querySelector(".scene-badge").textContent).toBe("");
+    expect(one.attributes["aria-pressed"]).toBe("false");
     const edit = {
       ...third,
       title: "Renamed",
@@ -1172,24 +1195,18 @@ describe("showcase lifecycle and interaction", () => {
     expect(rail.children[0]).toBe(row);
     expect(three.querySelector("img")).toBe(photo);
     expect(row.querySelector("img")).toBe(thumb);
-    expect(row.querySelector(".scene-meta").textContent).toBe("SSOG · 2 KB");
-    expect(three.querySelector(".scene-meta").textContent).toBe("2 KB");
-    expect(three.querySelector(".scene-name").textContent).toBe(edit.title);
-    expect(three.querySelector(".scene-excerpt").textContent).toBe(edit.description);
-    expect(three.querySelector(".scene-byline").textContent).toBe(edit.credit);
-    expect(three.querySelector(".scene-format-badge").textContent).toBe("SSOG");
+    for (const card of [three, row]) {
+      expect(card.querySelector(".scene-name").textContent).toBe(edit.title);
+      expect(card.querySelector(".scene-excerpt").textContent).toBe(edit.description);
+      expect(card.querySelector(".scene-byline").textContent).toBe("Source: " + edit.credit);
+    }
     await refresh([{ ...edit, poster_url: third.poster_url.split("?")[0] + "?v=2" }, second, first]);
     expect(three.querySelector("img")).not.toBe(photo);
     expect(row.querySelector("img")).not.toBe(thumb);
   });
 
-  it("preserves stepper focus and leaves single-scene arrows unconsumed", async () => {
-    const { nodes, doc, refresh } = await setup();
-    for (const id of ["scene-next", "scene-prev"]) {
-      nodes[id].click();
-      expect(doc.activeElement).toBe(nodes[id]);
-    }
-    await refresh([first]);
+  it("leaves single-scene arrows unconsumed", async () => {
+    const { nodes, doc } = await setup({ items: [first] });
     nodes.player.focus();
     for (const key of ["ArrowLeft", "ArrowRight"]) {
       const event = Object.assign(new Event("keydown", { cancelable: true }), { key });
@@ -1208,41 +1225,91 @@ describe("showcase lifecycle and interaction", () => {
       expect(toggle.textContent).toBe("Show less");
       expect(toggle.attributes["aria-expanded"]).toBe("true");
       expect(nodes.description.className).not.toContain("is-clamped");
+      expect(nodes.description.className).toContain("is-expanded");
       toggle.click();
       expect(toggle.textContent).toBe("Read more");
       toggle.click();
-      nodes["scene-next"].click();
+      nodes["more-grid"].children[0].click();
       expect(toggle.hidden).toBe(true);
-      nodes["scene-prev"].click();
+      expect(nodes.description.className).not.toContain("is-expanded");
+      nodes["more-grid"].children[0].click();
       expect(toggle.attributes["aria-expanded"]).toBe("false");
       expect(nodes.description.className).toContain("is-clamped");
     },
   );
 
-  it("morphs Copy link for 2200ms, clears on selection and tracks only help opens", async () => {
-    const { nodes, track } = await setup();
+  it("keeps full titles and trims source labels, including blank credits", async () => {
+    const title = "Very long scene name ".repeat(5).trim();
+    const credit = "Capture team ".repeat(10).trim();
+    const { nodes } = await setup({
+      items: [
+        { ...first, title, credit: "  " + credit + " " },
+        { ...second, credit: "  " },
+      ],
+    });
+    expect(nodes["scene-title"].textContent).toBe(title);
+    expect(nodes["scene-title"].title).toBe(title);
+    expect(nodes.credit.textContent).toBe("Source: " + credit);
+    expect(nodes.credit.title).toBe(credit);
+    expect(nodes.standalone.href).toBe(first.viewer_url);
+    expect(nodes["more-grid"].querySelector(".scene-byline").textContent).toBe("");
+    nodes["more-grid"].children[0].click();
+    expect(nodes["scene-title"].title).toBe(second.title);
+    expect(nodes.credit.textContent).toBe("");
+    expect(nodes.credit.title).toBe("");
+    expect(nodes["more-grid"].querySelector(".scene-byline").textContent).toBe("Source: " + credit);
+  });
+
+  it("measures wrapped short text on selection and resize without collapsing an expanded description", async () => {
+    const { nodes, win } = await setup({
+      items: [
+        { ...first, description: "a".repeat(101) },
+        { ...second, description: "b".repeat(181) },
+      ],
+    });
+    const toggle = nodes["description-toggle"];
+    expect(toggle.hidden).toBe(true);
+    Object.assign(nodes.description, { clientHeight: 84, scrollHeight: 105 });
+    nodes["more-grid"].children[0].click();
+    expect(toggle.hidden).toBe(false);
+    expect(nodes.description.className).toContain("is-clamped");
+    nodes.description.scrollHeight = 86;
+    dispatch(win, "resize");
+    expect(toggle.hidden).toBe(true);
+    expect(nodes.description.className).not.toContain("is-clamped");
+    nodes.description.scrollHeight = 105;
+    dispatch(win, "resize");
+    expect(toggle.hidden).toBe(false);
+    toggle.click();
+    nodes.description.scrollHeight = 84;
+    dispatch(win, "resize");
+    expect(nodes.description.className).toContain("is-expanded");
+    toggle.click();
+    expect(toggle.hidden).toBe(true);
+  });
+
+  it("morphs Share to a checkmark for 2200ms and clears it on selection", async () => {
+    const { nodes } = await setup();
+    const svg = nodes.share.querySelector("svg");
+    expect(svg.namespaceURI).toBe("http://www.w3.org/2000/svg");
+    expect(svg.querySelectorAll("circle")).toHaveLength(3);
+    expect(svg.querySelectorAll("line")).toHaveLength(2);
+    expect(nodes.share.querySelector(".share-label").textContent).toBe("Share");
     nodes.share.click();
     await vi.advanceTimersByTimeAsync(2199);
     expect(nodes.share.dataset.copied).toBe("true");
-    expect(nodes.share.querySelector("i").className).toContain("bi-check");
+    expect(nodes.share.querySelector("svg").querySelector("path").attributes.d).toBe("M5 12l4 4L19 6");
     expect(nodes.share.querySelector(".share-label").textContent).toBe("Copied");
     expect(nodes.feedback.textContent).toBe("Link copied to clipboard!");
     await vi.advanceTimersByTimeAsync(1);
     expect(nodes.share.dataset.copied).toBeUndefined();
-    expect(nodes.share.querySelector(".share-label").textContent).toBe("Copy link");
+    expect(nodes.share.querySelector(".share-label").textContent).toBe("Share");
+    expect(nodes.share.querySelectorAll("circle")).toHaveLength(3);
     nodes.share.click();
     await vi.advanceTimersByTimeAsync(0);
-    nodes["scene-next"].click();
+    nodes["more-grid"].children[0].click();
     expect(nodes.share.dataset.copied).toBeUndefined();
     expect(nodes.feedback.textContent).toBe("");
-    const help = nodes["shortcuts-help"];
-    help.open = true;
-    dispatch(help, "toggle");
-    help.open = false;
-    dispatch(help, "toggle");
-    expect(track.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.showcaseHelpOpened)).toEqual([
-      [ANALYTICS_EVENTS.showcaseHelpOpened, { scene: second.id }],
-    ]);
   });
 
   it("hardens iframe sandbox, minimal allow, and anonymous crossOrigin poster before assigning src", async () => {

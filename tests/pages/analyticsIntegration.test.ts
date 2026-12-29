@@ -58,7 +58,6 @@ describe("analytics integration", () => {
       "showcaseShared",
       "showcaseFullscreenToggled",
       "showcaseBrowseToggled",
-      "showcaseHelpOpened",
       "viewerFirstFrame",
       "viewerError",
     ]) {

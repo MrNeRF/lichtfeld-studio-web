@@ -53,39 +53,99 @@ describe("live showcase page", () => {
     expect(scripts).toContain("Gallery temporarily unavailable");
     expect(page).toContain("prefers-reduced-motion: reduce");
     const media = (query: string) => page.split("@media " + query + " {")[1].split("@media")[0];
-    const mobile = "(max-width: 991.98px)";
-    expect(media(mobile)).toMatch(
+    const desktop = media("(min-width: 1200px)");
+    expect(desktop).toContain("grid-template-columns: minmax(0, 1fr) clamp(21rem, 26vw, 28rem)");
+    expect(desktop).toContain("height: calc(100dvh - var(--nav-height))");
+    expect(desktop).toContain("gap: 1.5rem");
+    expect(desktop).toContain("scrollbar-gutter: stable");
+    expect(desktop).toContain("padding: 1rem 1rem 1.25rem 0");
+    expect(desktop).toContain("border-left: 0");
+    const stacked = media("(max-width: 1199.98px)");
+    expect(stacked).toMatch(
       /#showcase #player\s*\{\s*width: 100%;\s*height: clamp\(320px, 60dvh, 520px\);\s*aspect-ratio: auto;/,
     );
-    expect(media(mobile + " and (orientation: landscape)")).toMatch(
+    expect(media("(max-width: 991.98px) and (orientation: landscape)")).toMatch(
       /#showcase #player\s*\{\s*height: calc\(100dvh - var\(--nav-height\)\);\s*aspect-ratio: auto;/,
     );
-    const compact = media(mobile + " and (max-height: 480px) and (orientation: landscape)");
-    expect(compact).not.toContain("#player");
-    expect(compact).toContain("#rail");
+    expect(stacked).toMatch(
+      /#showcase #browse\s*\{[^}]*position: fixed;[^}]*inset: var\(--nav-height\) 0 0 0;[^}]*z-index: 60;/,
+    );
+    expect(scripts).toContain('drawerMediaQuery = "(max-width: 1199.98px)"');
     expect(page).toContain('data-state="empty"');
     expect(page).toContain('data-state="error"');
   });
-  it("keeps navigation, stored size, description and keyboard help in reading order", () => {
+  it("keeps a single scene heading and the compact rail in reading order", () => {
+    expect(page.match(/<h1\b/g)).toHaveLength(1);
+    expect(page).toContain('<span class="kicker showcase-title__eyebrow">Interactive Scene</span>');
+    expect(page).toContain('<h1 id="scene-title"></h1>');
+    expect(page).not.toMatch(
+      /scene-dateline|scene-tags|scene-actions|scene-stepper|scene-prev|scene-next|scene-counter|shortcuts-help|scene-size|size-info|id="(published|format)"/,
+    );
     const ids = [
-      "scene-size",
+      "scene-title",
+      "credit",
       "share",
       "share-fallback",
-      "scene-stepper",
       "description",
       "description-toggle",
+      "standalone",
       "more",
-      "shortcuts-help",
+      "browse-toggle",
+      "more-grid",
     ];
     const offsets = ids.map((id) => page.indexOf(`id="${id}"`));
     expect(offsets.every((offset, index) => offset >= 0 && (!index || offset > offsets[index - 1]))).toBe(true);
     expect(page).toContain('aria-labelledby="browse-heading"');
     expect(page).toContain('aria-controls="description"');
-    expect(page).toContain("<dt><kbd>F</kbd></dt><dd>Toggle fullscreen</dd>");
-    expect(page).toContain("<dt><kbd>Esc</kbd></dt><dd>Close browse / Exit fullscreen</dd>");
+    expect(page).toContain('aria-label="Share scene"');
+    expect(page).toContain('aria-label="Open in standalone viewer"');
+    expect(page).toContain('aria-controls="browse"');
+    expect(page).toContain("<span>Browse More Scenes</span>");
+    expect(page).toContain("<span>Back to Current Scene</span>");
+    expect(scripts).toContain('["kicker", "title", "description", "section-head", "card"]');
     expect(page).toMatch(/<noscript>[\s\S]*\.gallery-skeleton[\s\S]*display: none !important;[\s\S]*<\/noscript>/);
-    expect(page).toContain("grid-template-columns: 112px minmax(0, 1fr)");
-    expect(page).toContain("@media (max-width: 991.98px), (pointer: coarse)");
+  });
+  it("reserves the same title, credit, description and footer space across scenes", () => {
+    const rule = (selector: string) =>
+      page
+        .split(selector + " {")
+        .slice(1)
+        .map((block) => block.split("}")[0])
+        .join("\n");
+    const heading = rule("#scene-title");
+    expect(heading).toContain("height: calc(2 * 1.25em)");
+    expect(heading).toContain("line-height: 1.25");
+    expect(heading).toContain("-webkit-line-clamp: 2");
+    expect(heading).toContain("overflow: hidden");
+    expect(rule(".showcase-description__header")).toContain("min-height: 2.15rem");
+    const credit = rule(".showcase-description__attribution");
+    expect(credit).toContain("text-overflow: ellipsis");
+    expect(credit).toContain("white-space: nowrap");
+    const description = rule(".showcase-description__text");
+    expect(description).toContain("height: calc(4 * 1.5em)");
+    expect(description).toContain("line-height: 1.5");
+    expect(description).toContain("overflow: hidden");
+    expect(rule("#description.is-clamped")).toContain("-webkit-line-clamp: 4");
+    expect(rule("#description.is-expanded")).toContain("height: auto");
+    expect(rule("#description.is-expanded")).toContain("overflow: visible");
+    expect(rule(".showcase-description__footer")).toContain("min-height: 1.5rem");
+    expect(rule(".showcase-description__standalone")).toContain("margin-left: auto");
+    expect(page).toMatch(
+      /@media \(max-width: 991.98px\), \(pointer: coarse\)\s*\{[^{}]*#share,[^{}]*#browse-toggle,[^{}]*#browse-close\s*\{[^}]*min-height: 2.75rem;/,
+    );
+  });
+  it("uses responsive 16:9 cards in both grids with a selected eye and reduced motion", () => {
+    expect(page).not.toMatch(/112px|\.showcase-gallery\s*\{[^}]*display: none/);
+    expect(page).toMatch(/\.scene-cover\s*\{[^}]*width: 100%;[^}]*aspect-ratio: 16 \/ 9;/);
+    expect(page).toMatch(/\.scene-name,\s*\.scene-excerpt,[^{]+\{[^}]*-webkit-line-clamp: 2;/);
+    expect(page).toMatch(/\.scene-card\[aria-pressed="true"\] .scene-selected-indicator\s*\{[^}]*opacity: 1;/);
+    expect(page).toMatch(/prefers-reduced-motion: reduce[^@]*\.scene-card:hover\s*\{[^}]*transform: none;/);
+    expect(page).toContain("repeat(auto-fit, minmax(min(100%, 15rem), 1fr))");
+    expect(page).toContain("linear-gradient(180deg, rgba(7, 11, 20, 0.94), rgba(7, 11, 20, 0.98))");
+    const grids = [...page.matchAll(/\.showcase-gallery__grid\s*\{[^}]*grid-template-columns: ([^;]+);/g)];
+    expect(grids.map((match) => match[1])).toEqual(["1fr", "repeat(2, 1fr)", "repeat(3, 1fr)", "1fr"]);
+  });
+  it("keeps the viewer and image embedding policies", () => {
     expect(scripts).toContain('image.crossOrigin = "anonymous"');
     expect(scripts).toContain('image.referrerPolicy = "no-referrer"');
     expect(scripts).toContain('"sandbox"');
@@ -134,7 +194,12 @@ describe("live showcase page", () => {
     ]) {
       expect(page.split(selector)[1].split("}")[0]).toContain("display: none");
     }
-    expect(page.split(enlarged + " #exit-fullscreen")[1].split("}")[0]).toContain("display: inline-flex");
+    const exitRule = page
+      .replace(/\s+/g, " ")
+      .split(enlarged + " #exit-fullscreen")[1]
+      .split("}")[0];
+    expect(exitRule).toContain('[data-state="ready"][data-view="player"]');
+    expect(exitRule).toContain("display: inline-flex");
     expect(page).toMatch(/#showcase #browse\s*\{[^}]*z-index: 30;/);
     expect(page).toMatch(/#showcase #browse\s*\{[^}]*z-index: 60;/);
   });

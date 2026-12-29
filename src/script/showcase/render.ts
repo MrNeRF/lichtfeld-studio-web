@@ -1,20 +1,48 @@
 import { LICHTFELD_PORTAL_URL } from "@/constants/project";
 import { withBase } from "@/utils/navigation";
-import { formatCompactSize, formatSceneFormat, type ShowcaseItem } from "./feed";
+import type { ShowcaseItem } from "./feed";
 
 // Rendered by Astro before the client has requested the feed.
-export const skeletonRows = [
-  "kicker",
-  "title",
-  "credit",
-  "actions",
-  "stepper",
-  "line",
-  "line",
-  "short",
-  "card",
-  "card",
-];
+export const skeletonRows = ["kicker", "title", "description", "section-head", "card"];
+
+function svgElement(tag: "svg" | "circle" | "line" | "path", attributes: Record<string, string>) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  return node;
+}
+
+function icon(size: string, ...shapes: SVGElement[]) {
+  const svg = svgElement("svg", {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "2",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "aria-hidden": "true",
+  });
+  for (const shape of shapes) svg.appendChild(shape);
+  return svg;
+}
+
+export function shareIcon(copied: boolean) {
+  if (copied) return icon("16", svgElement("path", { d: "M5 12l4 4L19 6" }));
+  return icon(
+    "16",
+    svgElement("circle", { cx: "18", cy: "5", r: "3" }),
+    svgElement("circle", { cx: "6", cy: "12", r: "3" }),
+    svgElement("circle", { cx: "18", cy: "19", r: "3" }),
+    svgElement("line", { x1: "8.59", y1: "13.51", x2: "15.42", y2: "17.49" }),
+    svgElement("line", { x1: "15.41", y1: "6.51", x2: "8.59", y2: "10.49" }),
+  );
+}
+
+export function sourceLabel(credit: string) {
+  const source = credit.trim();
+  return source ? `Source: ${source}` : "";
+}
 
 function appendNodes(parent: HTMLElement, ...children: HTMLElement[]) {
   for (const child of children) parent.appendChild(child);
@@ -87,10 +115,9 @@ export function syncPoster(host: HTMLElement, item: ShowcaseItem, thumbnail = fa
   }
 }
 
-type CardVariant = "rail" | "browse";
 type PickScene = (id: string) => void;
 
-function syncCard(card: HTMLButtonElement, item: ShowcaseItem, selected: boolean, variant: CardVariant) {
+function syncCard(card: HTMLButtonElement, item: ShowcaseItem, selected: boolean) {
   const cover = card.querySelector<HTMLElement>(".scene-cover")!;
   syncPoster(cover, item, true);
   card.setAttribute("aria-pressed", String(selected));
@@ -98,21 +125,12 @@ function syncCard(card: HTMLButtonElement, item: ShowcaseItem, selected: boolean
     const node = card.querySelector(selector)!;
     if (node.textContent !== text) node.textContent = text;
   };
-  set(".scene-badge", selected ? "Now viewing" : "");
   set(".scene-name", item.title);
-  set(".scene-byline", item.credit);
-  const format = formatSceneFormat(item.format);
-  const size = formatCompactSize(item.size_bytes);
-  if (variant === "browse") {
-    set(".scene-format-badge", format);
-    set(".scene-excerpt", item.description);
-    set(".scene-meta", size);
-  } else {
-    set(".scene-meta", [format, size].filter(Boolean).join(" · "));
-  }
+  set(".scene-excerpt", item.description);
+  set(".scene-byline", sourceLabel(item.credit));
 }
 
-export function renderCard(item: ShowcaseItem, selected: boolean, pick: PickScene, variant: CardVariant = "browse") {
+export function renderCard(item: ShowcaseItem, selected: boolean, pick: PickScene) {
   const card = element("button", "scene-card");
   card.type = "button";
   const { id } = item;
@@ -120,29 +138,23 @@ export function renderCard(item: ShowcaseItem, selected: boolean, pick: PickScen
   card.addEventListener("click", () => pick(id));
   const cover = element("span", "scene-cover");
   const copy = element("span", "scene-copy");
-  appendNodes(cover, element("span", "pill scene-badge"));
-  appendNodes(copy, element("strong", "scene-name"));
-  const meta = element("span", "scene-meta");
-  if (variant === "browse") {
-    appendNodes(cover, element("span", "pill scene-format-badge"));
-    const footer = element("span", "scene-footer");
-    appendNodes(footer, element("span", "pill pill--tag scene-byline"), meta);
-    appendNodes(copy, element("span", "scene-excerpt"), footer);
-  } else {
-    appendNodes(copy, element("span", "scene-byline"), meta);
-  }
+  const indicator = element("span", "scene-selected-indicator");
+  indicator.setAttribute("aria-hidden", "true");
+  indicator.appendChild(
+    icon(
+      "20",
+      svgElement("path", { d: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" }),
+      svgElement("circle", { cx: "12", cy: "12", r: "3" }),
+    ),
+  );
+  cover.appendChild(indicator);
+  appendNodes(copy, element("strong", "scene-name"), element("span", "scene-excerpt"), element("span", "scene-byline"));
   appendNodes(card, cover, copy);
-  syncCard(card, item, selected, variant);
+  syncCard(card, item, selected);
   return card;
 }
 
-export function reconcileCards(
-  grid: HTMLElement,
-  items: ShowcaseItem[],
-  selectedId: string,
-  pick: PickScene,
-  variant: CardVariant,
-) {
+export function reconcileCards(grid: HTMLElement, items: ShowcaseItem[], selectedId: string, pick: PickScene) {
   const wanted = new Set(items.map(({ id }) => id));
   const existing = new Map<string, HTMLButtonElement>();
   for (const card of grid.querySelectorAll<HTMLButtonElement>("button[data-scene]")) {
@@ -153,8 +165,8 @@ export function reconcileCards(
   items.forEach((item, index) => {
     const selected = item.id === selectedId;
     let card = existing.get(item.id);
-    if (card) syncCard(card, item, selected, variant);
-    else card = renderCard(item, selected, pick, variant);
+    if (card) syncCard(card, item, selected);
+    else card = renderCard(item, selected, pick);
     const current = grid.children[index];
     if (card !== current) grid.insertBefore(card, current ?? null);
   });

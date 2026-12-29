@@ -1,19 +1,13 @@
 import { ANALYTICS_EVENTS, trackEvent } from "@/utils/analytics";
 import { listenToShowcaseBridge, postShowcaseHostState } from "./bridge";
-import {
-  fetchShowcaseFeed,
-  formatPublishedDate,
-  formatSceneFormat,
-  formatStoredSize,
-  resolveCanonicalShowcaseUrl,
-  resolveShowcaseFeedUrl,
-  type ShowcaseItem,
-} from "./feed";
+import { fetchShowcaseFeed, resolveCanonicalShowcaseUrl, resolveShowcaseFeedUrl, type ShowcaseItem } from "./feed";
 import {
   action,
   element,
   link,
   reconcileCards,
+  shareIcon,
+  sourceLabel,
   syncPoster,
   renderDescription,
   renderPoster,
@@ -22,7 +16,7 @@ import {
 } from "./render";
 
 const mobileQuery = "(max-width: 767.98px), (pointer: coarse)";
-const drawerMediaQuery = "(max-width: 991.98px)";
+const drawerMediaQuery = "(max-width: 1199.98px)";
 const LOAD_INACTIVITY_TIMEOUT_MS = 45_000;
 const LOAD_MAX_TIMEOUT_MS = 300_000;
 
@@ -301,10 +295,8 @@ export function initShowcase(root: HTMLElement) {
   const browseHeading = get("browse-heading");
   const toggle = get("browse-toggle");
   const close = get("browse-close");
-  const prevBtn = get<HTMLButtonElement>("scene-prev");
-  const nextBtn = get<HTMLButtonElement>("scene-next");
-  const counter = get("scene-counter");
-  const stepper = get("scene-stepper");
+  const sceneTitle = get("scene-title");
+  const credit = get("credit");
   const moreGrid = get("more-grid");
   const browseGrid = get("browse-grid");
   const toast = get("feedback");
@@ -321,7 +313,6 @@ export function initShowcase(root: HTMLElement) {
   const shareButton = get("share");
   const description = get("description");
   const descriptionToggle = get("description-toggle");
-  const help = get<HTMLDetailsElement>("shortcuts-help");
   const drawerMedia = window.matchMedia(drawerMediaQuery);
   let request: AbortController | undefined;
   let items: ShowcaseItem[] = [];
@@ -357,13 +348,7 @@ export function initShowcase(root: HTMLElement) {
 
   function setCopied(copied: boolean) {
     window.clearTimeout(copiedTimer);
-    const nativeShare = window.matchMedia(mobileQuery).matches && typeof navigator.share === "function";
-    const icon = element("i", copied ? "bi bi-check-lg" : nativeShare ? "bi bi-share" : "bi bi-link-45deg");
-    icon.setAttribute("aria-hidden", "true");
-    shareButton.replaceChildren(
-      icon,
-      element("span", "share-label", copied ? "Copied" : nativeShare ? "Share" : "Copy link"),
-    );
+    shareButton.replaceChildren(shareIcon(copied), element("span", "share-label", copied ? "Copied" : "Share"));
     if (copied) {
       shareButton.dataset.copied = "true";
       copiedTimer = window.setTimeout(() => setCopied(false), 2200);
@@ -381,18 +366,32 @@ export function initShowcase(root: HTMLElement) {
     toast.textContent = "";
   }
 
+  function needsDescriptionClamp() {
+    if (!active) return false;
+    if (Array.from(active.description).length > 220 || description.children.length > 2) return true;
+    // Measure all paragraphs in the four-line box before applying the ellipsis.
+    description.classList.toggle("is-clamped", false);
+    return description.clientHeight > 0 && description.scrollHeight > description.clientHeight + 2;
+  }
+
+  function updateDescriptionClamp() {
+    const expanded = descriptionToggle.getAttribute("aria-expanded") === "true";
+    if (!expanded) descriptionToggle.hidden = !needsDescriptionClamp();
+    description.classList.toggle("is-clamped", !expanded && !descriptionToggle.hidden);
+  }
+
   function setExpanded(expanded: boolean) {
-    description.classList.toggle("is-clamped", !descriptionToggle.hidden && !expanded);
+    description.classList.toggle("is-expanded", expanded);
     descriptionToggle.setAttribute("aria-expanded", String(expanded));
     descriptionToggle.textContent = expanded ? "Show less" : "Read more";
+    updateDescriptionClamp();
   }
 
   descriptionToggle.addEventListener("click", () =>
     setExpanded(descriptionToggle.getAttribute("aria-expanded") !== "true"),
   );
-  help.addEventListener("toggle", () => {
-    if (help.open && active) trackEvent(ANALYTICS_EVENTS.showcaseHelpOpened, { scene: active.id });
-  });
+  window.addEventListener("resize", updateDescriptionClamp);
+  document.fonts?.addEventListener("loadingdone", updateDescriptionClamp);
 
   function notify(message: string) {
     window.clearTimeout(toastTimer);
@@ -455,7 +454,7 @@ export function initShowcase(root: HTMLElement) {
   }
 
   function syncBrowseCards() {
-    if (active) reconcileCards(browseGrid, items, active.id, pick, "browse");
+    if (active) reconcileCards(browseGrid, items, active.id, pick);
   }
 
   function setBrowse(open: boolean, restoreFocus = true, invoker?: HTMLElement) {
@@ -482,14 +481,14 @@ export function initShowcase(root: HTMLElement) {
     if (active) trackEvent(ANALYTICS_EVENTS.showcaseBrowseToggled, { scene: active.id });
   }
 
-  function stepScene(delta: -1 | 1, button?: HTMLElement) {
+  function stepScene(delta: -1 | 1) {
     if (items.length < 2 || !active) return;
     const index = items.findIndex((item) => item.id === active?.id);
     const target = items[(index + delta + items.length) % items.length];
-    pick(target.id, button);
+    pick(target.id);
   }
 
-  function pick(id: string, button?: HTMLElement) {
+  function pick(id: string) {
     const url = new URL(window.location.href);
     if (url.searchParams.get("scene") !== id) {
       url.searchParams.set("scene", id);
@@ -497,13 +496,8 @@ export function initShowcase(root: HTMLElement) {
     }
     select(id, false, true);
     setBrowse(false, false);
-    if (button) {
-      button.focus({ preventScroll: true });
-      button.scrollIntoView({ block: "nearest" });
-    } else {
-      stage.scrollIntoView({ block: "nearest" });
-      focusPlayer();
-    }
+    stage.scrollIntoView({ block: "nearest" });
+    focusPlayer();
   }
 
   function clearSelection() {
@@ -513,23 +507,14 @@ export function initShowcase(root: HTMLElement) {
     player.clear();
     active = undefined;
     document.title = initialTitle;
-    for (const id of [
-      "scene-title",
-      "credit",
-      "format",
-      "scene-size",
-      "published",
-      "description",
-      "notice",
-      "scene-counter",
-    ]) {
-      get(id).replaceChildren();
-    }
+    sceneTitle.textContent = sceneTitle.title = "";
+    credit.textContent = credit.title = "";
+    description.replaceChildren();
+    get("notice").replaceChildren();
     get("standalone").removeAttribute("href");
-    descriptionToggle.hidden = true;
     setExpanded(false);
-    toggle.hidden = get("more").hidden = stepper.hidden = true;
-    browseHeading.textContent = "All scenes";
+    toggle.hidden = get("more").hidden = true;
+    browseHeading.textContent = "Browse More Scenes";
     resetShare();
     moreGrid.replaceChildren();
     browseGrid.replaceChildren();
@@ -560,28 +545,22 @@ export function initShowcase(root: HTMLElement) {
     root.dataset.state = "ready";
     status.replaceChildren();
     get("notice").replaceChildren(...(retired ? [renderRetiredNotice()] : []));
-    get("scene-title").textContent = next.title;
-    get("published").textContent = formatPublishedDate(next.published_at);
-    get("credit").textContent = next.credit;
-    get("format").textContent = formatSceneFormat(next.format);
-    get("scene-size").textContent = formatStoredSize(next.size_bytes);
+    sceneTitle.textContent = sceneTitle.title = next.title;
+    credit.textContent = sourceLabel(next.credit);
+    credit.title = next.credit.trim();
     get<HTMLAnchorElement>("standalone").href = next.viewer_url;
     if (descriptionChanged) {
-      const paragraphs = renderDescription(next.description);
-      description.replaceChildren(...paragraphs);
-      descriptionToggle.hidden = Array.from(next.description).length <= 220 && paragraphs.length <= 2;
+      description.replaceChildren(...renderDescription(next.description));
       setExpanded(false);
     }
     const hasMultiple = items.length > 1;
-    toggle.hidden = get("more").hidden = stepper.hidden = !hasMultiple;
-    counter.textContent = hasMultiple ? `${items.indexOf(next) + 1} / ${items.length}` : "";
-    browseHeading.textContent = hasMultiple ? `All scenes (${items.length})` : "All scenes";
+    toggle.hidden = get("more").hidden = !hasMultiple;
+    browseHeading.textContent = hasMultiple ? `Browse More Scenes (${items.length})` : "Browse More Scenes";
     reconcileCards(
       moreGrid,
       items.filter((item) => item.id !== next.id),
       next.id,
       pick,
-      "rail",
     );
     player.show(next);
     if (!browse.hidden) {
@@ -601,7 +580,7 @@ export function initShowcase(root: HTMLElement) {
       else if (!browse.hidden) close.focus({ preventScroll: true });
       else if (!toggle.hidden) toggle.focus({ preventScroll: true });
       else focusPlayer();
-    } else if (!hasMultiple && (stepper.contains(focused) || focused === toggle)) {
+    } else if (!hasMultiple && focused === toggle) {
       focusPlayer();
     }
     if (changed) {
@@ -850,13 +829,11 @@ export function initShowcase(root: HTMLElement) {
       close.focus({ preventScroll: true });
     }
   });
-  get("share").addEventListener("click", share);
+  shareButton.addEventListener("click", share);
   shareFallbackClose.addEventListener("click", () => {
     hideCopyFallback();
-    get("share").focus({ preventScroll: true });
+    shareButton.focus({ preventScroll: true });
   });
-  prevBtn.addEventListener("click", () => stepScene(-1, prevBtn));
-  nextBtn.addEventListener("click", () => stepScene(1, nextBtn));
   toggle.addEventListener("click", (event) => setBrowse(browse.hidden, true, event.currentTarget as HTMLElement));
   close.addEventListener("click", () => setBrowse(false));
   document.addEventListener("keydown", (event) => {
@@ -899,10 +876,9 @@ export function initShowcase(root: HTMLElement) {
       return;
     }
     if (items.length < 2 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
-    if (target !== document.body && target !== root && !stage.contains(target) && !stepper.contains(target)) return;
+    if (target !== document.body && target !== root && !stage.contains(target)) return;
     event.preventDefault();
-    const button = target === prevBtn ? prevBtn : target === nextBtn ? nextBtn : undefined;
-    stepScene(event.key === "ArrowLeft" ? -1 : 1, button);
+    stepScene(event.key === "ArrowLeft" ? -1 : 1);
   });
   moreGrid.addEventListener("keydown", navigateCards);
   browseGrid.addEventListener("keydown", navigateCards);

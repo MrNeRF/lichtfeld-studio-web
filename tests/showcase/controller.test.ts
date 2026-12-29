@@ -185,6 +185,7 @@ async function setup({
   if (scene) location.searchParams.set("scene", scene);
   let drawerMatches = mobile;
   const drawerListeners: Array<() => void> = [];
+  const resizeCallbacks: Array<() => void> = [];
   const win = Object.assign(new EventTarget(), {
     location,
     innerHeight: 900,
@@ -198,6 +199,13 @@ async function setup({
     setTimeout,
     clearTimeout,
     IntersectionObserver: class {},
+    ResizeObserver: class {
+      constructor(callback: () => void) {
+        resizeCallbacks.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    },
   });
   const body = new NodeStub("body");
   const header = new NodeStub("header");
@@ -286,6 +294,9 @@ async function setup({
     drawerMatches = next;
     drawerListeners.forEach((fn) => fn());
   };
+  const triggerDescriptionResize = () => {
+    resizeCallbacks.forEach((fn) => fn());
+  };
   return {
     root,
     header,
@@ -303,6 +314,7 @@ async function setup({
     pushState,
     replaceState,
     setDrawer,
+    triggerDescriptionResize,
   };
 }
 
@@ -1134,8 +1146,10 @@ describe("showcase lifecycle and interaction", () => {
     expect(header.inert && nodes.rail.inert && nodes.screen.inert).toBe(true);
     dispatch(doc, "keydown", { key: "Tab", shiftKey: true });
     expect(doc.activeElement).toBe(nodes["browse-grid"].children.at(-1));
+    expect(nodes["browse-grid"].children.at(-1)?.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
     dispatch(doc, "keydown", { key: "Tab" });
     expect(doc.activeElement).toBe(nodes["browse-close"]);
+    expect(nodes["browse-close"].scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
     await refresh([first]);
     expect(nodes.browse.attributes).toMatchObject({ role: "region", "aria-modal": "false" });
     expect(header.inert || nodes.rail.inert || nodes.screen.inert).toBe(false);
@@ -1260,25 +1274,34 @@ describe("showcase lifecycle and interaction", () => {
     expect(nodes["more-grid"].querySelector(".scene-byline").textContent).toBe("Source: " + credit);
   });
 
-  it("measures wrapped short text on selection and resize without collapsing an expanded description", async () => {
-    const { nodes, win } = await setup({
+  it("measures wrapped text via layout metrics and ResizeObserver without false positives", async () => {
+    const { nodes, win, triggerDescriptionResize } = await setup({
       items: [
-        { ...first, description: "a".repeat(101) },
+        { ...first, description: "a".repeat(250) },
         { ...second, description: "b".repeat(181) },
       ],
     });
     const toggle = nodes["description-toggle"];
+    // Headless fallback (clientHeight === 0) shows Read more for > 220 chars.
+    expect(toggle.hidden).toBe(false);
+    // Once layout metrics exist and text fits (e.g. wide tablet rail), no false positive!
+    Object.assign(nodes.description, { clientHeight: 84, scrollHeight: 84 });
+    triggerDescriptionResize();
     expect(toggle.hidden).toBe(true);
+    expect(nodes.description.className).not.toContain("is-clamped");
+    // Switching to another scene that overflows shows Read more.
     Object.assign(nodes.description, { clientHeight: 84, scrollHeight: 105 });
     nodes["more-grid"].children[0].click();
     expect(toggle.hidden).toBe(false);
     expect(nodes.description.className).toContain("is-clamped");
-    nodes.description.scrollHeight = 86;
+    // Within 1px subpixel tolerance, Read more hides on resize.
+    nodes.description.scrollHeight = 85;
     dispatch(win, "resize");
     expect(toggle.hidden).toBe(true);
     expect(nodes.description.className).not.toContain("is-clamped");
+    // Narrowing again via ResizeObserver (e.g. exiting fullscreen) restores Read more.
     nodes.description.scrollHeight = 105;
-    dispatch(win, "resize");
+    triggerDescriptionResize();
     expect(toggle.hidden).toBe(false);
     toggle.click();
     nodes.description.scrollHeight = 84;
@@ -1286,6 +1309,24 @@ describe("showcase lifecycle and interaction", () => {
     expect(nodes.description.className).toContain("is-expanded");
     toggle.click();
     expect(toggle.hidden).toBe(true);
+  });
+
+  it("ignores collapsed 0px auto-fit tracks and missing vertical rows in card arrow navigation", async () => {
+    const { nodes, doc } = await setup();
+    nodes["browse-toggle"].click();
+    const grid = nodes["browse-grid"];
+    vi.stubGlobal("getComputedStyle", () => ({ gridTemplateColumns: "260px 260px 260px 0px" }));
+    grid.children[0].focus();
+    const down = Object.assign(new Event("keydown", { cancelable: true }), { key: "ArrowDown" });
+    Object.defineProperty(down, "target", { value: grid.children[0] });
+    grid.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(false);
+    expect(doc.activeElement).toBe(grid.children[0]);
+    const right = Object.assign(new Event("keydown", { cancelable: true }), { key: "ArrowRight" });
+    Object.defineProperty(right, "target", { value: grid.children[0] });
+    grid.dispatchEvent(right);
+    expect(right.defaultPrevented).toBe(true);
+    expect(doc.activeElement).toBe(grid.children[1]);
   });
 
   it("morphs Share to a checkmark for 2200ms and clears it on selection", async () => {

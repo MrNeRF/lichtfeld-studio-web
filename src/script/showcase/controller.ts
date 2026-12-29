@@ -239,11 +239,17 @@ function navigateCards(event: KeyboardEvent) {
   const cards = Array.from(grid.querySelectorAll("button"));
   const index = cards.findIndex((card) => card === event.target);
   if (cards.length < 2 || index < 0 || !event.key.startsWith("Arrow")) return;
-  const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+  const tracks = getComputedStyle(grid)
+    .gridTemplateColumns.trim()
+    .split(/\s+/)
+    .filter((track) => Number.parseFloat(track) > 0);
+  const columns = Math.max(1, tracks.length);
   const step =
     event.key === "ArrowDown" ? columns : event.key === "ArrowUp" ? -columns : event.key === "ArrowLeft" ? -1 : 1;
+  const nextIndex = index + step;
+  if ((event.key === "ArrowDown" || event.key === "ArrowUp") && (nextIndex < 0 || nextIndex >= cards.length)) return;
   event.preventDefault();
-  cards[Math.max(0, Math.min(index + step, cards.length - 1))]?.focus();
+  cards[Math.max(0, Math.min(nextIndex, cards.length - 1))]?.focus();
 }
 
 export function initShowcase(root: HTMLElement) {
@@ -368,10 +374,12 @@ export function initShowcase(root: HTMLElement) {
 
   function needsDescriptionClamp() {
     if (!active) return false;
-    if (Array.from(active.description).length > 220 || description.children.length > 2) return true;
-    // Measure all paragraphs in the four-line box before applying the ellipsis.
+    // Measure actual rendered overflow whenever CSS layout metrics exist.
     description.classList.toggle("is-clamped", false);
-    return description.clientHeight > 0 && description.scrollHeight > description.clientHeight + 2;
+    if (description.clientHeight > 0) {
+      return description.scrollHeight > description.clientHeight + 1;
+    }
+    return Array.from(active.description).length > 220 || description.children.length > 2;
   }
 
   function updateDescriptionClamp() {
@@ -390,6 +398,9 @@ export function initShowcase(root: HTMLElement) {
   descriptionToggle.addEventListener("click", () =>
     setExpanded(descriptionToggle.getAttribute("aria-expanded") !== "true"),
   );
+  if (typeof window.ResizeObserver === "function") {
+    new window.ResizeObserver(updateDescriptionClamp).observe(description);
+  }
   window.addEventListener("resize", updateDescriptionClamp);
   document.fonts?.addEventListener("loadingdone", updateDescriptionClamp);
 
@@ -703,6 +714,7 @@ export function initShowcase(root: HTMLElement) {
     else delete root.dataset.focus;
     document.documentElement.classList.toggle("showcase-focus-open", entered);
     syncBrowseModalState();
+    if (!entered) updateDescriptionClamp();
   }
 
   function rememberFullscreenInvoker() {
@@ -818,6 +830,7 @@ export function initShowcase(root: HTMLElement) {
         } else {
           fullscreen.setAttribute("aria-pressed", "false");
         }
+        updateDescriptionClamp();
       }
     }
   });
@@ -854,10 +867,12 @@ export function initShowcase(root: HTMLElement) {
         const lastFocusable = focusables[focusables.length - 1];
         if (event.shiftKey && document.activeElement === firstFocusable) {
           event.preventDefault();
-          lastFocusable.focus({ preventScroll: true });
+          lastFocusable.focus();
+          lastFocusable.scrollIntoView?.({ block: "nearest" });
         } else if (!event.shiftKey && document.activeElement === lastFocusable) {
           event.preventDefault();
-          firstFocusable.focus({ preventScroll: true });
+          firstFocusable.focus();
+          firstFocusable.scrollIntoView?.({ block: "nearest" });
         }
       }
       return;

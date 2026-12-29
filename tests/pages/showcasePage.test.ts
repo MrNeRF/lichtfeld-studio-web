@@ -57,6 +57,8 @@ describe("live showcase page", () => {
     expect(desktop).toContain("grid-template-columns: minmax(0, 1fr) clamp(21rem, 26vw, 28rem)");
     expect(desktop).toContain("height: calc(100dvh - var(--nav-height))");
     expect(desktop).toContain("gap: 1.5rem");
+    expect(desktop).toContain("grid-column: 1");
+    expect(desktop).toContain("grid-column: 2");
     expect(desktop).toContain("scrollbar-gutter: stable");
     expect(desktop).toContain("padding: 1rem 1rem 1.25rem 0");
     expect(desktop).toContain("border-left: 0");
@@ -127,7 +129,14 @@ describe("live showcase page", () => {
     expect(description).toContain("overflow: hidden");
     expect(rule("#description.is-clamped")).toContain("-webkit-line-clamp: 4");
     expect(rule("#description.is-expanded")).toContain("height: auto");
+    expect(rule("#description.is-expanded")).toContain("min-height: calc(4 * 1.5em)");
     expect(rule("#description.is-expanded")).toContain("overflow: visible");
+    expect(page).not.toMatch(/^\s*\.scene-paragraph \+ \.scene-paragraph\s*\{/m);
+    expect(rule(".scene-name")).toContain("height: calc(2 * 1.25em)");
+    expect(rule(".scene-excerpt")).toContain("height: calc(2 * 1.5em)");
+    expect(rule(".scene-excerpt")).toContain("height: calc(2 * 1.4em)");
+    expect(rule(".scene-byline")).toContain("height: 1.35em");
+    expect(page).not.toContain(".scene-byline:empty");
     expect(rule(".showcase-description__footer")).toContain("min-height: 1.5rem");
     expect(rule(".showcase-description__standalone")).toContain("margin-left: auto");
     expect(page).toMatch(

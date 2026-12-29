@@ -244,7 +244,11 @@ const description =
       height: calc(100dvh - var(--nav-height));
       align-items: stretch;
     }
+    #showcase #player {
+      grid-column: 1;
+    }
     .showcase-content {
+      grid-column: 2;
       max-width: none;
       margin: 0;
       overflow-y: auto;
@@ -589,6 +593,7 @@ const description =
   }
   #description.is-expanded {
     height: auto;
+    min-height: calc(4 * 1.5em);
     overflow: visible;
   }
   .scene-paragraph {
@@ -596,10 +601,7 @@ const description =
     line-height: inherit;
     white-space: pre-line;
   }
-  .scene-paragraph + .scene-paragraph {
-    margin-top: 0.45rem;
-  }
-  .is-expanded .scene-paragraph + .scene-paragraph {
+  #description.is-expanded .scene-paragraph + .scene-paragraph {
     margin-top: 0.75rem;
   }
   .showcase-description__footer {
@@ -818,53 +820,57 @@ const description =
     overflow-wrap: anywhere;
   }
   .scene-name {
-    margin-bottom: 0.7rem;
+    margin-bottom: 0.55rem;
     color: var(--color-heading);
     font-size: 1.125rem;
     font-weight: 600;
     line-height: 1.25;
+    height: calc(2 * 1.25em);
   }
   .scene-excerpt {
     font-size: 0.875rem;
     line-height: 1.5;
+    height: calc(2 * 1.5em);
     color: var(--color-muted);
   }
   .scene-byline {
-    margin-top: 0.75rem;
-    font-size: 0.9rem;
+    display: block;
+    margin-top: 0.55rem;
+    font-size: 0.85rem;
     line-height: 1.35;
+    height: 1.35em;
     letter-spacing: 0.02em;
     color: var(--color-muted);
-    -webkit-line-clamp: 1;
-  }
-  .scene-byline:empty {
-    display: none;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
   }
   @media (min-width: 1200px) {
     .scene-copy {
-      padding: 0.8rem 0.85rem 0.9rem;
+      padding: 0.75rem 0.85rem 0.65rem;
     }
     .scene-name {
-      margin-bottom: 0.35rem;
+      margin-bottom: 0.3rem;
       font-size: 0.95rem;
     }
     .scene-excerpt {
       font-size: 0.8rem;
       line-height: 1.4;
+      height: calc(2 * 1.4em);
     }
     .scene-byline {
-      margin-top: 0.5rem;
+      margin-top: 0.4rem;
       font-size: 0.7rem;
     }
     #browse-grid .scene-copy {
-      padding: 0.7rem 0.8rem 0.8rem;
+      padding: 0.7rem 0.8rem 0.6rem;
     }
     #browse-grid .scene-name {
-      margin-bottom: 0.3rem;
+      margin-bottom: 0.25rem;
       font-size: 0.9rem;
     }
     #browse-grid .scene-byline {
-      margin-top: 0.45rem;
+      margin-top: 0.35rem;
       font-size: 0.68rem;
     }
   }

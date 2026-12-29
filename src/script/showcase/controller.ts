@@ -291,6 +291,7 @@ export function initShowcase(root: HTMLElement) {
     },
     () => {
       fullscreenSeq++;
+      fullscreenInvoker = undefined;
     },
   );
   const removedKeys = new Set<string>();
@@ -373,6 +374,7 @@ export function initShowcase(root: HTMLElement) {
 
   function resetShare() {
     selectionVersion++;
+    fullscreenInvoker = undefined;
     hideCopyFallback();
     setCopied(false);
     window.clearTimeout(toastTimer);
@@ -753,6 +755,7 @@ export function initShowcase(root: HTMLElement) {
 
   function exitImmersive() {
     fullscreenSeq++;
+    if (!isImmersive()) fullscreenInvoker = undefined;
     if (root.dataset.focus === "true") setFocusMode(false);
     if (isNativeImmersive() && typeof document.exitFullscreen === "function") {
       if (fullscreenAction === "exiting") return;
@@ -789,6 +792,7 @@ export function initShowcase(root: HTMLElement) {
     try {
       await stage.requestFullscreen();
       if (seq !== fullscreenSeq || version !== selectionVersion || !active || !browse.hidden) {
+        fullscreenInvoker = undefined;
         if (isNativeImmersive()) exitImmersive();
       }
     } catch {
@@ -807,6 +811,7 @@ export function initShowcase(root: HTMLElement) {
   exit.addEventListener("click", exitImmersive);
   document.addEventListener("fullscreenchange", () => {
     const entered = isNativeImmersive();
+    if (entered && fullscreenAction === "exiting") return;
     if (
       entered &&
       (!active || !browse.hidden || (fullscreenAction === "entering" && enteringFullscreenSeq !== fullscreenSeq))
@@ -825,9 +830,14 @@ export function initShowcase(root: HTMLElement) {
     } else {
       if (toast.parentElement === stage) root.appendChild(toast);
       if (root.dataset.focus !== "true") {
-        syncImmersive(false);
-        if (active && (!focused || focused === exit || focused === document.body || focused === stage)) {
-          restoreFullscreenFocus();
+        const wasImmersive = Boolean(immersiveScene);
+        if (wasImmersive) {
+          syncImmersive(false);
+          if (active && (!focused || focused === exit || focused === document.body || focused === stage)) {
+            restoreFullscreenFocus();
+          }
+        } else {
+          fullscreen.setAttribute("aria-pressed", "false");
         }
       }
     }

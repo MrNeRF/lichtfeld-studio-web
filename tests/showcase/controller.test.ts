@@ -900,6 +900,57 @@ describe("showcase fullscreen ownership", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(doc.activeElement).toBe(nodes.fullscreen);
   });
+
+  it("ignores queued entry fullscreenchange and preserves new-scene focus when canceled request resolves first", async () => {
+    const { root, nodes, doc, frame, track } = await setup();
+    let resolveEnter!: () => void;
+    let resolveExit!: () => void;
+    vi.spyOn(nodes.player, "requestFullscreen").mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveEnter = () => {
+            doc.fullscreenElement = nodes.player;
+            resolve();
+          };
+        }),
+    );
+    doc.exitFullscreen.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveExit = () => {
+            doc.fullscreenElement = null;
+            dispatch(doc, "fullscreenchange");
+            resolve();
+          };
+        }),
+    );
+
+    nodes.share.focus();
+    dispatch(doc, "keydown", { key: "f" });
+    nodes["scene-next"].click();
+    const replacement = frame();
+    expect(doc.activeElement).toBe(nodes["scene-next"]);
+
+    // Promise resolves BEFORE queued entry fullscreenchange fires (WHATWG event ordering).
+    resolveEnter();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.exitFullscreen).toHaveBeenCalledOnce();
+
+    // Queued entry fullscreenchange fires while exit is already in flight.
+    dispatch(doc, "fullscreenchange");
+    expect(replacement.contentWindow.postMessage).not.toHaveBeenCalled();
+    expect(doc.activeElement).toBe(nodes["scene-next"]);
+
+    // Exit completes cleanly without firing analytics or restoring stale #share focus.
+    resolveExit();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.fullscreenElement).toBeNull();
+    expect(root.dataset.focus).toBeUndefined();
+    expect(replacement.contentWindow.postMessage).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.showcaseFullscreenToggled, expect.anything());
+    expect(doc.activeElement).toBe(nodes["scene-next"]);
+    expect(nodes.fullscreen.attributes["aria-pressed"]).toBe("false");
+  });
 });
 
 describe("showcase lifecycle and interaction", () => {

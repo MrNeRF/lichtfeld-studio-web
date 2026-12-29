@@ -4,6 +4,8 @@ import {
   fetchShowcaseFeed,
   formatPublishedDate,
   formatSceneFormat,
+  formatStoredSize,
+  resolveCanonicalShowcaseUrl,
   resolveShowcaseFeedUrl,
   type ShowcaseItem,
 } from "./feed";
@@ -11,7 +13,8 @@ import {
   action,
   element,
   link,
-  renderCard,
+  reconcileCards,
+  syncPoster,
   renderDescription,
   renderPoster,
   renderRetiredNotice,
@@ -35,15 +38,28 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 function hasKeyboardModifier(event: KeyboardEvent): boolean {
-  return Boolean(event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey);
+  return Boolean(
+    event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey,
+  );
 }
 
-function createPlayer(screen: HTMLElement, origin: string) {
+function publicationKey(item: ShowcaseItem) {
+  return `${item.id}:${item.embed_url}`;
+}
+
+function createPlayer(
+  stage: HTMLElement,
+  screen: HTMLElement,
+  origin: string,
+  unavailable: (item: ShowcaseItem, removed: boolean) => void,
+) {
   let item: ShowcaseItem | undefined;
   let frame: HTMLIFrameElement | undefined;
   let observer: IntersectionObserver | undefined;
   let detach: (() => void) | undefined;
   let timer: number | undefined;
+  let frameHadFocus = false;
+  let restoreRecoveryFocus = false;
   const veil = element("div", "scene-veil");
   const prompt = element("div", "scene-prompt");
 
@@ -53,6 +69,9 @@ function createPlayer(screen: HTMLElement, origin: string) {
     window.clearTimeout(timer);
     detach?.();
     detach = undefined;
+    restoreRecoveryFocus =
+      !!frame && (document.activeElement === frame || (document.activeElement === document.body && frameHadFocus));
+    frameHadFocus = false;
     frame?.remove();
     frame = undefined;
   }
@@ -72,8 +91,8 @@ function createPlayer(screen: HTMLElement, origin: string) {
   }
 
   function fail(code?: string) {
-    if (!item || !frame) return;
-    stop();
+    if (!item || (!frame && screen.dataset.phase !== "revalidating")) return;
+    if (frame) stop();
     screen.dataset.phase = "failed";
     veil.inert = false;
     const message =
@@ -81,12 +100,17 @@ function createPlayer(screen: HTMLElement, origin: string) {
         ? "The viewer took too long to start."
         : code === "unsupported_device"
           ? "This device can’t display the 3D scene."
-          : code === "publication_removed"
-            ? "This scene is no longer available."
-            : "The 3D viewer is unavailable.";
+          : "The 3D viewer is unavailable.";
     const alert = element("p", "scene-failure", message);
     alert.setAttribute("role", "alert");
     prompt.replaceChildren(alert, action("Retry", mount), link("Open in standalone viewer", item.viewer_url, true));
+    if (
+      restoreRecoveryFocus &&
+      !screen.inert &&
+      (document.activeElement === document.body || document.activeElement === stage)
+    ) {
+      prompt.querySelector("button")?.focus({ preventScroll: true });
+    }
     trackEvent(ANALYTICS_EVENTS.viewerError, { scene: item.id });
   }
 
@@ -98,13 +122,30 @@ function createPlayer(screen: HTMLElement, origin: string) {
     loading();
     const { id, title, embed_url } = item;
     frame = element("iframe", "scene-frame");
+    frame.addEventListener("focus", () => {
+      frameHadFocus = true;
+    });
     frame.title = `Interactive 3D scene: ${title}`;
-    frame.allow = "fullscreen; xr-spatial-tracking";
+    frame.setAttribute(
+      "sandbox",
+      "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-pointer-lock",
+    );
+    frame.allow = "fullscreen";
     frame.allowFullscreen = true;
     frame.referrerPolicy = "no-referrer";
     frame.src = embed_url;
     detach = listenToShowcaseBridge(origin, frame, id, ({ event, code }) => {
-      if (event === "error" || event === "unavailable") {
+      if (!item) return;
+      if (code === "publication_removed") {
+        unavailable(item, true);
+      } else if (event === "unavailable" && !code) {
+        stop();
+        veil.inert = false;
+        loading();
+        screen.dataset.phase = "revalidating";
+        if (restoreRecoveryFocus && !screen.inert) stage.focus({ preventScroll: true });
+        unavailable(item, false);
+      } else if (event === "error" || event === "unavailable") {
         fail(code);
       } else if (event === "ready" && screen.dataset.phase !== "ready") {
         window.clearTimeout(timer);
@@ -115,7 +156,7 @@ function createPlayer(screen: HTMLElement, origin: string) {
     });
     timer = window.setTimeout(() => fail("timeout"), 45_000);
     screen.insertBefore(frame, veil);
-    if (focusViewer) frame.focus({ preventScroll: true });
+    if (focusViewer) stage.focus({ preventScroll: true });
   }
 
   function show(next: ShowcaseItem) {
@@ -123,9 +164,7 @@ function createPlayer(screen: HTMLElement, origin: string) {
     item = next;
     if (previous?.id === next.id && previous.embed_url === next.embed_url) {
       if (frame) frame.title = `Interactive 3D scene: ${next.title}`;
-      if (previous.poster_url !== next.poster_url || previous.title !== next.title) {
-        veil.firstElementChild?.replaceWith(renderPoster(next));
-      }
+      syncPoster(veil, next);
       const standalone = prompt.querySelector("a");
       if (standalone) standalone.href = next.viewer_url;
       return;
@@ -153,7 +192,12 @@ function createPlayer(screen: HTMLElement, origin: string) {
     }
   }
 
-  return { show, clear };
+  function finishRevalidation() {
+    // A different publication or revision will already have replaced this phase.
+    if (screen.dataset.phase === "revalidating") fail();
+  }
+
+  return { show, clear, finishRevalidation };
 }
 
 function navigateCards(event: KeyboardEvent) {
@@ -161,7 +205,7 @@ function navigateCards(event: KeyboardEvent) {
   const grid = event.currentTarget as HTMLElement;
   const cards = Array.from(grid.querySelectorAll("button"));
   const index = cards.findIndex((card) => card === event.target);
-  if (index < 0 || !event.key.startsWith("Arrow")) return;
+  if (cards.length < 2 || index < 0 || !event.key.startsWith("Arrow")) return;
   const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
   const step =
     event.key === "ArrowDown" ? columns : event.key === "ArrowUp" ? -columns : event.key === "ArrowLeft" ? -1 : 1;
@@ -171,11 +215,27 @@ function navigateCards(event: KeyboardEvent) {
 
 export function initShowcase(root: HTMLElement) {
   const get = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
-  const feedUrl = resolveShowcaseFeedUrl(root.dataset.feedUrl);
-  const canonicalBase = root.dataset.canonicalUrl || "https://lichtfeld.io/showcase/";
+  const initialTitle = document.title;
+  const announcement = get("announcement");
+  let feedUrl: string;
+  try {
+    feedUrl = resolveShowcaseFeedUrl(root.dataset.feedUrl);
+  } catch {
+    root.dataset.state = "error";
+    get("gallery-message").replaceChildren(
+      renderStatus("error", false, () => {
+        void initShowcase(root);
+      }),
+    );
+    announcement.textContent = "Gallery temporarily unavailable";
+    return Promise.resolve();
+  }
+  const canonicalBase = resolveCanonicalShowcaseUrl(root.dataset.canonicalUrl);
   const stage = get("player");
   const screen = get("screen");
-  const player = createPlayer(screen, new URL(feedUrl).origin);
+  const player = createPlayer(stage, screen, new URL(feedUrl).origin, handleUnavailable);
+  const removedKeys = new Set<string>();
+
   const rail = get("rail");
   const browse = get("browse");
   const browseHeading = get("browse-heading");
@@ -192,6 +252,12 @@ export function initShowcase(root: HTMLElement) {
   const shareFallbackInput = get<HTMLInputElement>("share-fallback-url");
   const shareFallbackClose = get<HTMLButtonElement>("share-fallback-close");
   const fullscreen = get<HTMLButtonElement>("fullscreen");
+  const exit = get("exit-fullscreen");
+  const nativeFullscreen = Boolean(document.fullscreenEnabled && stage.requestFullscreen);
+  const shareButton = get("share");
+  const description = get("description");
+  const descriptionToggle = get("description-toggle");
+  const help = get<HTMLDetailsElement>("shortcuts-help");
   const drawerMedia = window.matchMedia(drawerMediaQuery);
   let request: AbortController | undefined;
   let items: ShowcaseItem[] = [];
@@ -199,6 +265,66 @@ export function initShowcase(root: HTMLElement) {
   let retired = false;
   let toastTimer: number;
   let fullscreenPending = false;
+  let browseInvoker: HTMLElement | undefined;
+  let copiedTimer: number;
+  let selectionVersion = 0;
+  const isolated = new Set<HTMLElement>();
+
+  function handleUnavailable(item: ShowcaseItem, removed: boolean) {
+    if (removed) {
+      removedKeys.add(publicationKey(item));
+      trackEvent(ANALYTICS_EVENTS.viewerError, { scene: item.id });
+      const hadViewerFocus = screen.contains(document.activeElement);
+      player.clear();
+      if (hadViewerFocus) stage.focus({ preventScroll: true });
+      items = items.filter(isAvailable);
+      select(item.id);
+      if (hadViewerFocus && active) focusPlayer();
+    }
+    void refresh();
+  }
+
+  function isAvailable(item: ShowcaseItem) {
+    return !removedKeys.has(publicationKey(item));
+  }
+
+  function setCopied(copied: boolean) {
+    window.clearTimeout(copiedTimer);
+    const nativeShare = window.matchMedia(mobileQuery).matches && typeof navigator.share === "function";
+    const icon = element("i", copied ? "bi bi-check-lg" : nativeShare ? "bi bi-share" : "bi bi-link-45deg");
+    icon.setAttribute("aria-hidden", "true");
+    shareButton.replaceChildren(
+      icon,
+      element("span", "share-label", copied ? "Copied" : nativeShare ? "Share" : "Copy link"),
+    );
+    if (copied) {
+      shareButton.dataset.copied = "true";
+      copiedTimer = window.setTimeout(() => setCopied(false), 2200);
+    } else {
+      delete shareButton.dataset.copied;
+    }
+  }
+
+  function resetShare() {
+    selectionVersion++;
+    hideCopyFallback();
+    setCopied(false);
+    window.clearTimeout(toastTimer);
+    toast.textContent = "";
+  }
+
+  function setExpanded(expanded: boolean) {
+    description.classList.toggle("is-clamped", !descriptionToggle.hidden && !expanded);
+    descriptionToggle.setAttribute("aria-expanded", String(expanded));
+    descriptionToggle.textContent = expanded ? "Show less" : "Read more";
+  }
+
+  descriptionToggle.addEventListener("click", () =>
+    setExpanded(descriptionToggle.getAttribute("aria-expanded") !== "true"),
+  );
+  help.addEventListener("toggle", () => {
+    if (help.open && active) trackEvent(ANALYTICS_EVENTS.showcaseHelpOpened, { scene: active.id });
+  });
 
   function notify(message: string) {
     window.clearTimeout(toastTimer);
@@ -221,86 +347,146 @@ export function initShowcase(root: HTMLElement) {
     notify("Copy the scene link below.");
   }
 
+  function focusPlayer() {
+    (screen.querySelector("button") ?? stage).focus({ preventScroll: true });
+  }
+
   function syncBrowseModalState() {
     const open = !browse.hidden;
     const modal = open && drawerMedia.matches;
-    rail.inert = modal;
-    document.documentElement.classList?.toggle("showcase-browse-open", modal);
+    browse.setAttribute("role", modal ? "dialog" : "region");
+    browse.setAttribute("aria-modal", String(modal));
+    document.documentElement.classList.toggle("showcase-browse-open", modal);
+
+    // Walk up through the layout and main landmark, never making a player ancestor inert.
+    const background = new Set<HTMLElement>();
+    if (open) background.add(screen);
+    if (modal || root.dataset.focus) {
+      let child: HTMLElement = modal ? browse : stage;
+      while (child !== document.body && child.parentElement) {
+        for (const sibling of child.parentElement.children) {
+          if (sibling !== child && sibling !== toast && sibling !== announcement && "inert" in sibling) {
+            background.add(sibling as HTMLElement);
+          }
+        }
+        child = child.parentElement;
+      }
+    }
+    for (const node of isolated) {
+      if (!background.has(node)) {
+        node.inert = false;
+        isolated.delete(node);
+      }
+    }
+    for (const node of background) {
+      if (!node.inert) {
+        node.inert = true;
+        isolated.add(node);
+      }
+    }
   }
 
-  function setBrowse(open: boolean, restoreFocus = true) {
+  function syncBrowseCards() {
+    if (active) reconcileCards(browseGrid, items, active.id, pick, "browse");
+  }
+
+  function setBrowse(open: boolean, restoreFocus = true, invoker?: HTMLElement) {
     if (open === !browse.hidden) return;
     root.dataset.view = open ? "browse" : "player";
     toggle.setAttribute("aria-expanded", String(open));
     browse.hidden = !open;
-    screen.inert = open;
     syncBrowseModalState();
     if (open) {
+      browseInvoker = invoker;
+      syncBrowseCards();
       if (!drawerMedia.matches) stage.scrollIntoView({ block: "nearest" });
-      browse.scrollTop = 0;
       close.focus({ preventScroll: true });
-    } else if (restoreFocus && !toggle.hidden) {
-      toggle.focus({ preventScroll: true });
+      browseGrid.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest" });
+    } else {
+      if (restoreFocus) {
+        if (browseInvoker?.isConnected && !browseInvoker.closest("[hidden], [inert]")) {
+          browseInvoker.focus({ preventScroll: true });
+        } else focusPlayer();
+      }
+      browseInvoker = undefined;
     }
     if (active) trackEvent(ANALYTICS_EVENTS.showcaseBrowseToggled, { scene: active.id });
   }
 
-  function stepScene(delta: -1 | 1) {
+  function stepScene(delta: -1 | 1, button?: HTMLElement) {
     if (items.length < 2 || !active) return;
     const index = items.findIndex((item) => item.id === active?.id);
-    if (index < 0) return;
-    const nextIndex = (index + delta + items.length) % items.length;
-    const target = items[nextIndex];
-    if (target) pick(target.id);
+    const target = items[(index + delta + items.length) % items.length];
+    pick(target.id, button);
   }
 
-  function pick(id: string) {
+  function pick(id: string, button?: HTMLElement) {
     const url = new URL(window.location.href);
     if (url.searchParams.get("scene") !== id) {
       url.searchParams.set("scene", id);
       history.pushState(null, "", url);
     }
+    select(id, false, true);
     setBrowse(false, false);
-    select(id);
-    stage.scrollIntoView({ block: "nearest" });
-    (screen.querySelector("button") ?? stage).focus({ preventScroll: true });
+    if (button) {
+      button.focus({ preventScroll: true });
+      button.scrollIntoView({ block: "nearest" });
+    } else {
+      stage.scrollIntoView({ block: "nearest" });
+      focusPlayer();
+    }
   }
 
-  function select(id: string | null, keepNotice = false) {
+  function clearSelection() {
+    setBrowse(false, false);
+    exitImmersive();
+    player.clear();
+    active = undefined;
+    document.title = initialTitle;
+    for (const id of [
+      "scene-title",
+      "credit",
+      "format",
+      "scene-size",
+      "published",
+      "description",
+      "notice",
+      "scene-counter",
+    ]) {
+      get(id).replaceChildren();
+    }
+    get("standalone").removeAttribute("href");
+    descriptionToggle.hidden = true;
+    setExpanded(false);
+    toggle.hidden = get("more").hidden = stepper.hidden = true;
+    browseHeading.textContent = "All scenes";
+    resetShare();
+    moreGrid.replaceChildren();
+    browseGrid.replaceChildren();
+  }
+
+  function select(id: string | null, keepNotice = false, fromPick = false) {
     const match = items.find((item) => item.id === id);
     retired = keepNotice || (id !== null && !match);
     const next = match ?? items[0];
     const changed = active?.id !== next?.id;
     const focused = document.activeElement as HTMLElement | null;
-    const focusId = focused?.dataset?.scene;
-    const hadBrowseOrListFocus = Boolean(
-      focused &&
-        (browse.contains(focused) ||
-          moreGrid.contains(focused) ||
-          stepper.contains(focused) ||
-          focused === toggle),
-    );
-    if (items.length < 2 || changed) setBrowse(false, false);
-    active = next;
+    const focusId = focused?.dataset.scene;
     const status = get("gallery-message");
     if (!next) {
-      hideCopyFallback();
-      const fsEl = document.fullscreenElement;
-      if (fsEl && (fsEl === stage || stage.contains(fsEl))) {
-        void document.exitFullscreen().catch(() => {});
-      }
-      player.clear();
+      const hadGalleryFocus = root.contains(focused);
+      clearSelection();
       root.dataset.state = "empty";
       status.replaceChildren(renderStatus("empty", retired, retry));
-      moreGrid.replaceChildren();
-      browseGrid.replaceChildren();
-      get("announcement").textContent = "No scenes published yet";
-      if (hadBrowseOrListFocus || (focused && root.contains(focused))) {
-        status.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
-      }
+      announcement.textContent = "No scenes published yet";
+      if (hadGalleryFocus) status.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
       return;
     }
 
+    if (active && !items.some((item) => item.id === active?.id)) exitImmersive();
+    const descriptionChanged = changed || active?.description !== next.description;
+    active = next;
+    document.title = `${next.title} | LichtFeld Gallery`;
     root.dataset.state = "ready";
     status.replaceChildren();
     get("notice").replaceChildren(...(retired ? [renderRetiredNotice()] : []));
@@ -308,41 +494,60 @@ export function initShowcase(root: HTMLElement) {
     get("published").textContent = formatPublishedDate(next.published_at);
     get("credit").textContent = next.credit;
     get("format").textContent = formatSceneFormat(next.format);
+    get("scene-size").textContent = formatStoredSize(next.size_bytes);
     get<HTMLAnchorElement>("standalone").href = next.viewer_url;
-    get("description").replaceChildren(...renderDescription(next.description));
-    const activeIndex = items.findIndex((item) => item.id === next.id);
+    if (descriptionChanged) {
+      const paragraphs = renderDescription(next.description);
+      description.replaceChildren(...paragraphs);
+      descriptionToggle.hidden = Array.from(next.description).length <= 220 && paragraphs.length <= 2;
+      setExpanded(false);
+    }
     const hasMultiple = items.length > 1;
     toggle.hidden = get("more").hidden = stepper.hidden = !hasMultiple;
-    counter.textContent = hasMultiple ? `${activeIndex + 1} / ${items.length}` : "";
+    counter.textContent = hasMultiple ? `${items.indexOf(next) + 1} / ${items.length}` : "";
     browseHeading.textContent = hasMultiple ? `All scenes (${items.length})` : "All scenes";
-    moreGrid.replaceChildren(
-      ...items.filter((item) => item.id !== next.id).map((item) => renderCard(item, false, pick)),
+    reconcileCards(
+      moreGrid,
+      items.filter((item) => item.id !== next.id),
+      next.id,
+      pick,
+      "rail",
     );
-    browseGrid.replaceChildren(...items.map((item) => renderCard(item, item.id === next.id, pick)));
-    if (changed) hideCopyFallback();
-    if (focusId) {
+    player.show(next);
+    if (!browse.hidden) {
+      syncBrowseCards();
+      if (!hasMultiple || changed) setBrowse(false, !fromPick);
+    } else {
+      // Do not retain unpublished posters or metadata in the dormant grid.
+      const ids = new Set(items.map((item) => item.id));
+      for (const card of browseGrid.querySelectorAll<HTMLButtonElement>("button[data-scene]")) {
+        if (!ids.has(card.dataset.scene!)) card.remove();
+      }
+    }
+    if (focusId && !changed && !fromPick) {
       const grid = browse.hidden ? moreGrid : browseGrid;
       const replacement = Array.from(grid.querySelectorAll("button")).find((card) => card.dataset.scene === focusId);
-      if (replacement) {
-        replacement.focus({ preventScroll: true });
-      } else if (!toggle.hidden) {
-        toggle.focus({ preventScroll: true });
-      } else {
-        (screen.querySelector("button") ?? stage).focus({ preventScroll: true });
-      }
-    } else if (hadBrowseOrListFocus && !hasMultiple) {
-      (screen.querySelector("button") ?? stage).focus({ preventScroll: true });
+      if (replacement) replacement.focus({ preventScroll: true });
+      else if (!browse.hidden) close.focus({ preventScroll: true });
+      else if (!toggle.hidden) toggle.focus({ preventScroll: true });
+      else focusPlayer();
+    } else if (!hasMultiple && (stepper.contains(focused) || focused === toggle)) {
+      focusPlayer();
     }
-    player.show(next);
     if (changed) {
-      toast.textContent = "";
+      resetShare();
       rail.scrollTop = 0;
-      get("announcement").textContent = `Showing ${next.title}`;
+      announcement.textContent = `Showing ${next.title}`;
       trackEvent(ANALYTICS_EVENTS.showcaseSceneSelected, { scene: next.id });
     }
   }
 
-  const requested = () => new URL(window.location.href).searchParams.get("scene");
+  const requested = () => {
+    const values = new URL(window.location.href).searchParams.getAll("scene");
+    if (values.length === 0) return null;
+    if (values.length > 1) return "__duplicate__";
+    return values[0].trim() || null;
+  };
 
   async function refresh() {
     request?.abort();
@@ -353,15 +558,22 @@ export function initShowcase(root: HTMLElement) {
       feed = await fetchShowcaseFeed(feedUrl, current.signal);
     } catch {
       // A transient refresh failure must not interrupt an interactive scene.
-      if (!current.signal.aborted && !active && root.dataset.state !== "error") {
+      if (current.signal.aborted) return;
+      player.finishRevalidation();
+      if (!active && root.dataset.state !== "error") {
+        clearSelection();
         root.dataset.state = "error";
         get("gallery-message").replaceChildren(renderStatus("error", false, retry));
-        get("announcement").textContent = "Gallery temporarily unavailable";
+        announcement.textContent = "Gallery temporarily unavailable";
       }
       return;
     }
     if (current.signal.aborted) return;
-    if (root.dataset.state === "ready" && JSON.stringify(items) === JSON.stringify(feed.items)) return;
+    feed.items = feed.items.filter(isAvailable);
+    if (root.dataset.state === "ready" && JSON.stringify(items) === JSON.stringify(feed.items)) {
+      player.finishRevalidation();
+      return;
+    }
     if (root.dataset.state === "empty" && !feed.items.length) return;
     items = feed.items;
     const requestedId = requested();
@@ -373,6 +585,7 @@ export function initShowcase(root: HTMLElement) {
     } else {
       select(requestedId ?? previousId ?? null);
     }
+    player.finishRevalidation();
   }
 
   function retry() {
@@ -392,71 +605,125 @@ export function initShowcase(root: HTMLElement) {
   async function share() {
     if (!active) return;
     const { id, title } = active;
+    const version = selectionVersion;
     const url = canonicalSceneUrl(id);
     if (window.matchMedia(mobileQuery).matches && navigator.share) {
       try {
         await navigator.share({ title, url });
-        if (active?.id === id) trackEvent(ANALYTICS_EVENTS.showcaseShared, { scene: id });
+        if (selectionVersion === version) trackEvent(ANALYTICS_EVENTS.showcaseShared, { scene: id });
         return;
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return;
       }
     }
+    if (selectionVersion !== version) return;
     try {
       await navigator.clipboard.writeText(url);
-      if (active?.id !== id) return;
+      if (selectionVersion !== version) return;
       hideCopyFallback();
+      setCopied(true);
       notify("Link copied to clipboard!");
       trackEvent(ANALYTICS_EVENTS.showcaseShared, { scene: id });
     } catch {
-      if (active?.id !== id) return;
+      if (selectionVersion !== version) return;
+      setCopied(false);
       showCopyFallback(url);
     }
   }
 
-  fullscreen.hidden = !document.fullscreenEnabled || !stage.requestFullscreen;
+  if (!nativeFullscreen) {
+    fullscreen.replaceChildren(element("span", "focus-label", "Focus"));
+    exit.textContent = "Exit focus";
+  }
+
+  let immersiveScene: string | undefined;
+  function syncImmersive(entered: boolean) {
+    fullscreen.setAttribute("aria-pressed", String(entered));
+    if (entered === Boolean(immersiveScene)) return;
+    const scene = active?.id ?? immersiveScene;
+    immersiveScene = entered ? scene : undefined;
+    if (scene) trackEvent(ANALYTICS_EVENTS.showcaseFullscreenToggled, { scene });
+  }
+
+  function setFocusMode(entered: boolean) {
+    if (entered) root.dataset.focus = "true";
+    else delete root.dataset.focus;
+    document.documentElement.classList.toggle("showcase-focus-open", entered);
+    syncBrowseModalState();
+    syncImmersive(entered);
+    (entered ? exit : fullscreen).focus({ preventScroll: true });
+  }
+
+  function exitImmersive() {
+    if (root.dataset.focus) setFocusMode(false);
+    if (document.fullscreenElement && stage.contains(document.fullscreenElement)) {
+      void document.exitFullscreen().catch(() => {});
+    }
+  }
+
   async function toggleFullscreen() {
-    if (fullscreenPending) return;
+    if (fullscreenPending || !active) return;
+    setBrowse(false, false);
+    if (!nativeFullscreen) {
+      setFocusMode(!root.dataset.focus);
+      return;
+    }
     fullscreenPending = true;
+    const version = selectionVersion;
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (active) await stage.requestFullscreen();
+      if (document.fullscreenElement === stage) await document.exitFullscreen();
+      else {
+        await stage.requestFullscreen();
+        if (version !== selectionVersion) exitImmersive();
+      }
     } catch {
-      notify("Fullscreen is unavailable on this device.");
+      if (version === selectionVersion) notify("Fullscreen is unavailable on this device.");
     } finally {
       fullscreenPending = false;
     }
   }
   fullscreen.addEventListener("click", toggleFullscreen);
-  get("exit-fullscreen").addEventListener("click", toggleFullscreen);
+  exit.addEventListener("click", toggleFullscreen);
   document.addEventListener("fullscreenchange", () => {
     const entered = document.fullscreenElement === stage;
     if (entered && !active) {
-      void document.exitFullscreen().catch(() => {});
+      exitImmersive();
       return;
     }
-    fullscreen.setAttribute("aria-pressed", String(entered));
-    if (active) trackEvent(ANALYTICS_EVENTS.showcaseFullscreenToggled, { scene: active.id });
+    if (!nativeFullscreen) return;
+    if (entered) stage.appendChild(toast);
+    else if (toast.parentElement === stage) root.appendChild(toast);
+    syncImmersive(entered);
   });
 
-  drawerMedia.addEventListener?.("change", syncBrowseModalState);
+  syncBrowseModalState();
+  drawerMedia.addEventListener?.("change", () => {
+    syncBrowseModalState();
+    if (drawerMedia.matches && !browse.hidden && !browse.contains(document.activeElement)) {
+      close.focus({ preventScroll: true });
+    }
+  });
   get("share").addEventListener("click", share);
   shareFallbackClose.addEventListener("click", () => {
     hideCopyFallback();
     get("share").focus({ preventScroll: true });
   });
-  prevBtn.addEventListener("click", () => stepScene(-1));
-  nextBtn.addEventListener("click", () => stepScene(1));
-  toggle.addEventListener("click", () => setBrowse(browse.hidden));
+  prevBtn.addEventListener("click", () => stepScene(-1, prevBtn));
+  nextBtn.addEventListener("click", () => stepScene(1, nextBtn));
+  toggle.addEventListener("click", (event) => setBrowse(browse.hidden, true, event.currentTarget as HTMLElement));
   close.addEventListener("click", () => setBrowse(false));
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !browse.hidden) {
+    if (event.defaultPrevented || event.isComposing) return;
+    if (event.key === "Escape" && (!browse.hidden || root.dataset.focus)) {
       event.preventDefault();
-      setBrowse(false);
+      if (!browse.hidden) setBrowse(false);
+      else setFocusMode(false);
       return;
     }
     if (!browse.hidden && drawerMedia.matches && event.key === "Tab") {
-      const focusables = Array.from(browse.querySelectorAll<HTMLElement>("button, a[href], [tabindex]:not([tabindex='-1'])"));
+      const focusables = Array.from(
+        browse.querySelectorAll<HTMLElement>("button, a[href], [tabindex]:not([tabindex='-1'])"),
+      );
       if (focusables.length) {
         const firstFocusable = focusables[0];
         const lastFocusable = focusables[focusables.length - 1];
@@ -471,27 +738,23 @@ export function initShowcase(root: HTMLElement) {
       return;
     }
     if (hasKeyboardModifier(event) || !browse.hidden || root.dataset.state !== "ready") return;
-    if (isEditableTarget(event.target)) return;
-    const target = event.target as HTMLElement | null;
-    if (target && (moreGrid.contains(target) || browseGrid.contains(target))) return;
-    const insideStepperOrStage = Boolean(
-      !target ||
-        target === (document as unknown) ||
-        target === document.body ||
-        target === root ||
-        stage.contains(target) ||
-        stepper.contains(target),
-    );
-    if (event.key === "ArrowLeft" && insideStepperOrStage) {
-      event.preventDefault();
-      stepScene(-1);
-    } else if (event.key === "ArrowRight" && insideStepperOrStage) {
-      event.preventDefault();
-      stepScene(1);
-    } else if (event.key === "f" && !event.repeat && !fullscreen.hidden) {
+    const target =
+      event.target === document || event.target === document.body
+        ? (document.activeElement ?? document.body)
+        : (event.target as HTMLElement);
+    if (isEditableTarget(target) || (target !== document.body && !root.contains(target))) return;
+    if (document.querySelector('dialog[open], [role="menu"]:not([hidden], [aria-hidden="true"]), #nav-content.is-open'))
+      return;
+    if (event.key === "f" && !event.repeat) {
       event.preventDefault();
       void toggleFullscreen();
+      return;
     }
+    if (items.length < 2 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+    if (target !== document.body && target !== root && !stage.contains(target) && !stepper.contains(target)) return;
+    event.preventDefault();
+    const button = target === prevBtn ? prevBtn : target === nextBtn ? nextBtn : undefined;
+    stepScene(event.key === "ArrowLeft" ? -1 : 1, button);
   });
   moreGrid.addEventListener("keydown", navigateCards);
   browseGrid.addEventListener("keydown", navigateCards);

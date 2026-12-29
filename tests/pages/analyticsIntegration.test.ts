@@ -37,13 +37,30 @@ describe("analytics integration", () => {
     expect(homePageSource).toContain("data-analytics-prop-sponsor={sponsor.name}");
   });
 
+  it("tracks the public gallery CTA separately from private scenes", () => {
+    const share = readFileSync(resolve(process.cwd(), "src/components/home/HomeShare.astro"), "utf8");
+    const gallery = share.slice(
+      share.lastIndexOf("<a", share.indexOf("Explore the gallery")),
+      share.indexOf("Explore the gallery"),
+    );
+    expect(gallery).toContain("data-analytics-event={ANALYTICS_EVENTS.ctaClicked}");
+    expect(gallery).toContain('data-analytics-prop-placement="home_share"');
+    expect(gallery).toContain('data-analytics-prop-target="showcase_gallery"');
+    expect(gallery).not.toContain("data-analytics-outbound");
+  });
+
   it("tracks showcase actions that pageviews cannot explain", () => {
     expect(showcasePageSource).toContain("@/script/showcase/controller");
     const controller = readFileSync(resolve(process.cwd(), "src/script/showcase/controller.ts"), "utf8");
     expect(controller).toContain('import { ANALYTICS_EVENTS, trackEvent } from "@/utils/analytics";');
     for (const event of [
-      "showcaseSceneSelected", "showcaseShared", "showcaseFullscreenToggled",
-      "showcaseBrowseToggled", "viewerFirstFrame", "viewerError",
+      "showcaseSceneSelected",
+      "showcaseShared",
+      "showcaseFullscreenToggled",
+      "showcaseBrowseToggled",
+      "showcaseHelpOpened",
+      "viewerFirstFrame",
+      "viewerError",
     ]) {
       expect(controller).toContain(`trackEvent(ANALYTICS_EVENTS.${event}`);
     }

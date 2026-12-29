@@ -15,19 +15,33 @@ export function parseShowcaseBridgeMessage(
   activeIframe: HTMLIFrameElement,
   activeSceneId: string,
 ): ShowcaseMessage | null {
-  if (event.origin !== expectedPortalOrigin || !event.source || event.source !== activeIframe.contentWindow)
-    return null;
+  const activeWindow = activeIframe.contentWindow;
+  if (!activeWindow || event.origin !== expectedPortalOrigin || event.source !== activeWindow) return null;
   if (!event.data || typeof event.data !== "object" || Array.isArray(event.data)) return null;
-  const payload = event.data as Partial<ShowcaseMessage>;
+  const payload = event.data as Record<string, unknown>;
   if (
     payload.type !== protocol ||
     payload.id !== activeSceneId ||
-    !payload.event ||
-    !events.includes(payload.event) ||
-    (payload.code !== undefined && !codes.includes(payload.code))
+    typeof payload.event !== "string" ||
+    !(events as readonly string[]).includes(payload.event)
   )
     return null;
-  return { type: protocol, id: activeSceneId, event: payload.event, code: payload.code };
+  const eventName = payload.event as (typeof events)[number];
+  if (payload.code !== undefined) {
+    if (
+      eventName === "loading" ||
+      eventName === "ready" ||
+      typeof payload.code !== "string" ||
+      !(codes as readonly string[]).includes(payload.code)
+    )
+      return null;
+  }
+  return {
+    type: protocol,
+    id: activeSceneId,
+    event: eventName,
+    code: payload.code as (typeof codes)[number] | undefined,
+  };
 }
 
 export function listenToShowcaseBridge(

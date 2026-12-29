@@ -3,12 +3,11 @@ import Layout from "@/layouts/Layout.astro";
 import { SITE } from "@/config/site.config";
 import { resolveShowcaseFeedUrl } from "@/script/showcase/feed";
 import { skeletonRows } from "@/script/showcase/render";
-import { withBase } from "@/utils/navigation";
 
 const feedUrl = resolveShowcaseFeedUrl(
   import.meta.env.PUBLIC_PORTAL_SHOWCASE_URL || import.meta.env.PUBLIC_PORTAL_BASE_URL,
 );
-const canonicalShowcaseUrl = new URL(withBase(import.meta.env.BASE_URL, "/showcase/"), Astro.site ?? SITE.url).href;
+const canonicalShowcaseUrl = new URL("/showcase/", SITE.url).href;
 const title = "Interactive 3D Gaussian Splatting Gallery";
 const description =
   "Explore interactive 3D Gaussian splatting scenes published with LichtFeld Studio directly in your browser.";
@@ -30,7 +29,7 @@ const description =
       <section id="player" aria-label="3D scene viewer" tabindex="-1">
         <button type="button" id="exit-fullscreen" class="action-btn action-btn--secondary">Exit fullscreen</button>
         <div id="screen" data-surface="dark"></div>
-        <section id="browse" aria-label="Browse all scenes" hidden>
+        <section id="browse" aria-labelledby="browse-heading" hidden>
           <header>
             <h2 id="browse-heading" class="section-title">All scenes</h2>
             <button type="button" id="browse-close" class="action-btn action-btn--secondary">
@@ -54,10 +53,12 @@ const description =
           <div class="scene-tags">
             <span class="pill pill--tag" id="credit"></span>
             <span class="pill pill--primary" id="format"></span>
+            <span class="pill pill--meta" id="scene-size" aria-describedby="size-info"></span>
+            <span id="size-info" class="visually-hidden">Streaming may transfer less than the stored size.</span>
           </div>
           <div class="scene-actions">
             <button class="action-btn action-btn--secondary" type="button" id="share">
-              <i class="bi bi-share" aria-hidden="true"></i> Share
+              <i class="bi bi-link-45deg" aria-hidden="true"></i> Copy link
             </button>
             <button class="action-btn action-btn--secondary" type="button" id="fullscreen" aria-pressed="false">
               <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Fullscreen
@@ -86,41 +87,64 @@ const description =
             <input id="share-fallback-url" class="search-input share-fallback__input" type="text" readonly />
             <button type="button" id="share-fallback-close" class="action-btn action-btn--secondary">Done</button>
           </div>
+          <div id="scene-stepper" class="scene-stepper scene-nav" role="group" aria-label="Switch scene">
+            <button
+              type="button"
+              id="scene-prev"
+              class="action-btn action-btn--secondary stepper-btn"
+              aria-label="Previous scene"
+              title="Previous scene (←)"
+            >
+              <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
+            <span id="scene-counter" class="scene-counter"></span>
+            <button
+              type="button"
+              id="scene-next"
+              class="action-btn action-btn--secondary stepper-btn"
+              aria-label="Next scene"
+              title="Next scene (→)"
+            >
+              <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+          </div>
           <div id="description"></div>
+          <button
+            type="button"
+            id="description-toggle"
+            class="description-toggle"
+            aria-controls="description"
+            aria-expanded="false"
+            hidden
+          >
+            Read more
+          </button>
           <section id="more" class="rule-top">
-            <div class="more-header">
-              <h3>More Scenes</h3>
-              <div id="scene-stepper" class="scene-stepper" aria-label="Switch scene">
-                <button
-                  type="button"
-                  id="scene-prev"
-                  class="action-btn action-btn--secondary stepper-btn"
-                  aria-label="Previous scene"
-                  title="Previous scene (←)"
-                >
-                  <i class="bi bi-chevron-left" aria-hidden="true"></i>
-                </button>
-                <span id="scene-counter" class="scene-counter"></span>
-                <button
-                  type="button"
-                  id="scene-next"
-                  class="action-btn action-btn--secondary stepper-btn"
-                  aria-label="Next scene"
-                  title="Next scene (→)"
-                >
-                  <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                </button>
-              </div>
-            </div>
+            <h3>More Scenes</h3>
             <div class="scene-grid" id="more-grid"></div>
           </section>
+          <details id="shortcuts-help" class="shortcuts-help">
+            <summary>Keyboard shortcuts</summary>
+            <dl>
+              <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Switch scenes</dd>
+              <dt><kbd>F</kbd></dt><dd>Fullscreen / Focus</dd>
+              <dt><kbd>Esc</kbd></dt><dd>Close browse / Exit focus</dd>
+            </dl>
+          </details>
         </div>
       </section>
     </div>
     <div id="gallery-message" class="container content-frame"></div>
     <div id="announcement" class="visually-hidden" aria-live="polite" aria-atomic="true">Loading gallery</div>
     <div id="feedback" role="status"></div>
-    <noscript><p class="container content-frame">Enable JavaScript to explore the gallery.</p></noscript>
+    <noscript>
+      <style is:inline>
+        #showcase .gallery-skeleton,
+        #showcase .gallery-layout {
+          display: none !important;
+        }
+      </style><p class="container content-frame">Enable JavaScript to explore the gallery.</p>
+    </noscript>
   </div>
 </Layout>
 
@@ -132,7 +156,6 @@ const description =
 
 <style is:global>
   #showcase {
-    --stage-bg: #0a0c10;
     --rail-padding: clamp(1.35rem, 2.2vw, 2.5rem);
     background: var(--page-bg);
     overflow-wrap: anywhere;
@@ -161,10 +184,22 @@ const description =
     scroll-margin-top: var(--nav-height);
   }
 
-  #showcase #player:fullscreen {
+  :root.showcase-focus-open {
+    overflow: hidden;
+  }
+  /* The forgiving selector list keeps Focus usable on browsers without :fullscreen. */
+  :is(#showcase #player:fullscreen, #showcase[data-focus="true"] #player) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     width: 100%;
     height: 100%;
     aspect-ratio: auto;
+  }
+  #showcase[data-focus="true"] #player {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    height: 100dvh;
   }
   #showcase #screen,
   .scene-frame,
@@ -182,15 +217,25 @@ const description =
   #showcase #exit-fullscreen {
     display: none;
   }
-  #showcase #player:fullscreen #exit-fullscreen {
+  :is(#showcase #player:fullscreen, #showcase[data-focus="true"] #player) #exit-fullscreen {
     display: flex;
-    margin-left: auto;
+    grid-row: 1;
+    justify-self: end;
+    margin-right: env(safe-area-inset-right);
+    min-height: 2.75rem;
     color: var(--color-text-light);
+    background: var(--stage-bg);
     border: 0;
   }
-  #showcase #player:fullscreen :is(#screen, #browse) {
-    top: 2.75rem;
-    height: calc(100% - 2.75rem);
+  #showcase[data-focus="true"] #exit-fullscreen {
+    padding-top: calc(0.6rem + env(safe-area-inset-top));
+  }
+  :is(#showcase #player:fullscreen, #showcase[data-focus="true"] #player) :is(#screen, #browse) {
+    grid-row: 2;
+    position: relative;
+    inset: auto;
+    height: 100%;
+    min-height: 0;
   }
   .scene-image {
     object-fit: cover;
@@ -209,6 +254,15 @@ const description =
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .scene-veil:has(.poster-fallback) {
+    grid-template-rows: minmax(0, 1fr) auto;
+    overflow: auto;
+  }
+  .scene-veil .scene-poster:has(.poster-fallback) {
+    position: relative;
+    padding-bottom: min(4vh, 2rem);
     overflow: hidden;
   }
   .scene-veil {
@@ -254,8 +308,7 @@ const description =
   #screen[data-phase="poster"] button {
     padding-inline: 1.65rem;
   }
-  .scene-loading,
-  #showcase #feedback:not(:empty) {
+  .scene-loading {
     display: inline-flex;
     align-items: center;
     gap: 0.65rem;
@@ -285,11 +338,35 @@ const description =
     position: fixed;
     top: calc(var(--nav-height) + 1rem);
     right: var(--page-gutter);
-    z-index: 70;
+    z-index: 1250;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.7rem 1rem;
+    font-weight: 600;
+    font-size: 0.88rem;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--card-radius);
+    box-shadow: none;
+    transition:
+      opacity 160ms ease,
+      transform 160ms ease;
     color: var(--color-heading);
     pointer-events: none;
   }
 
+  #showcase #feedback:empty {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  #showcase #feedback::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--color-primary-link);
+  }
   #showcase #rail {
     min-width: 0;
     overflow-y: auto;
@@ -348,6 +425,22 @@ const description =
     border-color: var(--color-border-hover);
     color: var(--color-primary-link);
   }
+  #showcase #share {
+    min-width: 6.75rem;
+  }
+  #showcase #share[data-copied="true"] {
+    color: var(--color-primary-link);
+    border-color: currentColor;
+  }
+  #showcase #share[data-copied="true"] i {
+    display: inline-block;
+  }
+  #showcase #scene-size {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+    color: var(--color-muted);
+    border-color: var(--card-border);
+  }
   .share-fallback {
     display: flex;
     align-items: center;
@@ -368,6 +461,37 @@ const description =
   #showcase #description:not(:empty) {
     margin-top: 1.35rem;
   }
+  #showcase #description.is-clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .description-toggle,
+  .shortcuts-help summary {
+    color: var(--color-primary-link);
+    font-weight: 600;
+    font-size: 0.88rem;
+    background: none;
+    border: 0;
+    padding: 0.65rem 0;
+  }
+  .shortcuts-help {
+    border-top: 1px solid var(--card-border);
+    margin-top: 1.5rem;
+    font-size: 0.85rem;
+  }
+  .shortcuts-help summary {
+    color: var(--color-muted);
+  }
+  .shortcuts-help dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.5rem 1rem;
+  }
+  .shortcuts-help dd {
+    margin: 0;
+  }
   .scene-paragraph {
     line-height: 1.62;
     white-space: pre-line;
@@ -387,20 +511,17 @@ const description =
     margin-top: 1.65rem;
     padding-top: 1.5rem;
   }
-  .more-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-  }
   #showcase #more h3 {
-    margin: 0;
+    margin: 0 0 1rem;
     font-weight: 600;
     font-size: 1.2rem;
   }
-  .scene-stepper {
-    display: inline-flex;
+  .scene-nav {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 1rem;
+    padding-block: 0.6rem;
+    border-block: 1px solid var(--card-border);
     align-items: center;
     gap: 0.35rem;
   }
@@ -460,47 +581,116 @@ const description =
   .scene-card:hover {
     border-color: var(--color-border-hover);
   }
-  .scene-card[aria-pressed="true"],
-  .scene-card:focus-visible {
+  .scene-card[aria-pressed="true"] {
     border-color: var(--color-primary-link);
-    box-shadow: var(--focus-shadow);
+  }
+  .scene-card:focus-visible {
+    outline: 3px solid var(--color-primary-link);
+    outline-offset: 3px;
   }
   .scene-cover {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    align-items: start;
+    gap: 0.35rem;
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
     overflow: hidden;
+    background: var(--stage-bg);
   }
-  .scene-badge {
-    position: absolute;
-    top: 0.75rem;
-    left: 0.75rem;
-    background: var(--card-bg);
-    color: var(--color-primary-link);
+  #browse-grid .scene-cover {
+    padding: 0.65rem;
+  }
+  .scene-cover .pill {
+    position: relative;
+    max-width: 100%;
+    white-space: normal;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .scene-cover .scene-badge {
+    background: #fff;
+    color: var(--stage-bg);
+  }
+  .scene-format-badge {
+    margin-left: auto;
+    background: var(--stage-bg);
+    color: var(--color-text-light);
   }
   .scene-copy {
-    display: grid;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     gap: 0.35rem;
+    min-width: 0;
     padding: 0.95rem var(--card-padding-compact);
     width: 100%;
   }
-  .scene-name {
-    color: var(--color-heading);
-    font-size: 1.06rem;
-    line-height: 1.25;
-  }
+  .scene-name,
   .scene-excerpt,
   .scene-byline {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .scene-name {
+    color: var(--color-heading);
+    font-size: 1.06rem;
+    line-height: 1.25;
+  }
+  .scene-excerpt {
     font-size: 0.9rem;
   }
+  .scene-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin-top: auto;
+    gap: 0.5rem;
+  }
   .scene-byline {
+    -webkit-line-clamp: 1;
+    max-width: 100%;
+  }
+  .scene-meta,
+  #more-grid .scene-byline {
     color: var(--color-muted);
     font-size: 0.8rem;
-    -webkit-line-clamp: 1;
+    line-height: 1.4;
+  }
+  .scene-meta {
+    font-variant-numeric: tabular-nums;
+  }
+  .scene-copy :empty,
+  .scene-footer:not(:has(:not(:empty))) {
+    display: none;
+  }
+  #more-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  #more-grid .scene-card {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.6rem;
+  }
+  #more-grid .scene-cover {
+    border-radius: var(--rounded-md);
+  }
+  #more-grid .scene-copy {
+    padding: 0;
+    gap: 0.15rem;
+  }
+  #more-grid .scene-name {
+    font-size: 0.95rem;
   }
 
   #showcase #gallery-message {
@@ -529,18 +719,17 @@ const description =
   .gallery-mark,
   .gallery-mark::after {
     display: block;
-    width: 3.4rem;
-    aspect-ratio: 16/10;
     border: 1px solid var(--color-kicker-line);
-    border-radius: var(--rounded-md);
   }
   .gallery-mark {
     margin-bottom: 0.75rem;
-    transform: rotate(-10deg);
+    width: 3.6rem;
+    aspect-ratio: 16 / 10;
+    padding: 0.32rem;
   }
   .gallery-mark::after {
     content: "";
-    transform: translate(0.45rem, 0.35rem) rotate(18deg);
+    height: 100%;
   }
   .gallery-links {
     margin-top: 0.75rem;
@@ -565,7 +754,7 @@ const description =
     width: 35%;
   }
   .gallery-skeleton .skeleton-title {
-    height: 2.8rem;
+    height: 4.8rem;
     width: 85%;
   }
   .gallery-skeleton .skeleton-credit {
@@ -576,13 +765,14 @@ const description =
     height: 2.75rem;
     margin-block: 0.5rem;
   }
+  .gallery-skeleton .skeleton-stepper {
+    height: 3.5rem;
+  }
   .gallery-skeleton .skeleton-short {
     width: 55%;
   }
   .gallery-skeleton .skeleton-card {
-    height: auto;
-    aspect-ratio: 16/9;
-    margin-top: 1.75rem;
+    height: 5.25rem;
   }
   @keyframes gallery-shimmer {
     from {
@@ -593,6 +783,7 @@ const description =
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    #showcase #feedback,
     #showcase * {
       animation: none;
       transition: none;
@@ -606,7 +797,22 @@ const description =
       display: none;
     }
   }
+  @media (max-width: 991.98px), (pointer: coarse) {
+    .stepper-btn,
+    .scene-actions .action-btn {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+  }
   @media (max-width: 991.98px) {
+    #showcase #feedback {
+      top: auto;
+      bottom: calc(5rem + env(safe-area-inset-bottom));
+      max-width: calc(100% - 2 * var(--page-gutter));
+    }
+    .gallery-skeleton .skeleton-actions {
+      height: 5.9rem;
+    }
     :root.showcase-browse-open {
       overflow: hidden;
     }
@@ -636,12 +842,7 @@ const description =
       border-left: 0;
       padding-block: 1.5rem var(--section-space);
     }
-    .stepper-btn {
-      min-width: 2.75rem;
-      min-height: 2.75rem;
-    }
     .scene-actions .action-btn {
-      min-height: 2.75rem;
       flex: 1 0 auto;
     }
     .scene-grid {
@@ -652,6 +853,22 @@ const description =
     #showcase #player {
       height: clamp(14rem, calc(100svh - var(--nav-height) - 2rem), 26rem);
       aspect-ratio: auto;
+    }
+  }
+  @media (max-width: 991.98px) and (max-height: 480px) and (orientation: landscape) {
+    #showcase #player {
+      height: clamp(14rem, calc(100svh - var(--nav-height) - 4.25rem), 26rem);
+    }
+    .gallery-info {
+      display: flex;
+      flex-direction: column;
+    }
+    #showcase #rail {
+      padding-top: 0.65rem;
+    }
+    .scene-actions {
+      order: -1;
+      margin: 0 0 1rem;
     }
   }
   @media (max-width: 575.98px) {

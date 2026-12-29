@@ -23,9 +23,18 @@ export interface ShowcaseFeed {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ISO_UTC = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?Z$/;
-const MAX_FEED_ITEMS = 200;
+const MAX_FEED_ITEMS = 100;
+const MAX_POSTER_DIMENSION = 4096;
+const MAX_SIZE_BYTES = 10 * 1024 ** 3;
+const MAX_URL_LENGTH = 2048;
+const FORMAT_PATTERN = /^[a-z0-9]{1,20}$/i;
+const POSTER_REVISION_QUERY = /^\?v=[0-9a-f]{1,64}$/;
 const UNSAFE_SINGLE_LINE = /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/;
 const UNSAFE_MULTILINE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/;
+
+function isLoopbackHost(hostname: string): boolean {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+}
 
 function validUtcTimestamp(value: unknown): value is string {
   if (typeof value !== "string") return false;
@@ -46,32 +55,80 @@ function validUtcTimestamp(value: unknown): value is string {
 
 export function resolveShowcaseFeedUrl(configured?: string): string {
   const url = new URL(configured?.trim() || LICHTFELD_PORTAL_URL);
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if (url.username || url.password || url.hash || !(url.protocol === "https:" || (local && url.protocol === "http:"))) {
+  const local = isLoopbackHost(url.hostname);
+  if (
+    url.username ||
+    url.password ||
+    url.hash ||
+    url.search ||
+    url.href.length > MAX_URL_LENGTH ||
+    !(url.protocol === "https:" || (local && url.protocol === "http:"))
+  ) {
+    throw new Error("Invalid portal feed URL");
+  }
+  if (!local && !["/", "/gallery/showcase.json"].includes(url.pathname)) {
     throw new Error("Invalid portal feed URL");
   }
   if (url.pathname === "/") url.pathname = "/gallery/showcase.json";
   return url.href;
 }
 
+export function resolveCanonicalShowcaseUrl(configured?: string): string {
+  const fallback = "https://lichtfeld.io/showcase/";
+  const raw = configured?.trim();
+  if (!raw) return fallback;
+  try {
+    const url = new URL(raw);
+    const local = isLoopbackHost(url.hostname);
+    if (
+      url.username ||
+      url.password ||
+      url.hash ||
+      url.href.length > MAX_URL_LENGTH ||
+      !(url.protocol === "https:" || (local && url.protocol === "http:"))
+    ) {
+      return fallback;
+    }
+    url.search = "";
+    url.hash = "";
+    return url.href;
+  } catch {
+    return fallback;
+  }
+}
+
 function publicationUrl(value: unknown, origin: string, id: string, suffix: "" | "poster/" | "embed/"): string {
-  if (typeof value !== "string") throw new Error("Missing publication URL");
+  if (typeof value !== "string" || value.length > MAX_URL_LENGTH) throw new Error("Missing publication URL");
   const url = new URL(value);
   const expectedPath = `/gallery/showcase/${id}/${suffix}`;
+  const validSearch =
+    url.search === "" || (suffix === "poster/" && POSTER_REVISION_QUERY.test(url.search));
   if (
+    url.href.length > MAX_URL_LENGTH ||
     !["http:", "https:"].includes(url.protocol) ||
     url.origin !== origin ||
     url.username ||
     url.password ||
     url.hash ||
-    url.pathname !== expectedPath
+    url.pathname !== expectedPath ||
+    !validSearch
   )
     throw new Error("Invalid publication URL");
   return url.href;
 }
 
-function dimension(value: unknown): value is number | null {
-  return value === null || (typeof value === "number" && Number.isSafeInteger(value) && value > 0);
+function validPosterDimensions(width: unknown, height: unknown): width is number | null {
+  if (width === null && height === null) return true;
+  return (
+    typeof width === "number" &&
+    typeof height === "number" &&
+    Number.isSafeInteger(width) &&
+    Number.isSafeInteger(height) &&
+    width >= 1 &&
+    width <= MAX_POSTER_DIMENSION &&
+    height >= 1 &&
+    height <= MAX_POSTER_DIMENSION
+  );
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -113,15 +170,16 @@ export function parseShowcaseFeed(data: unknown, feedUrl: string): ShowcaseFeed 
       typeof credit !== "string" ||
       Array.from(credit).length > 160 ||
       UNSAFE_SINGLE_LINE.test(credit) ||
-      !dimension(poster_width) ||
-      !dimension(poster_height) ||
+      !validPosterDimensions(poster_width, poster_height) ||
       !validUtcTimestamp(published_at) ||
       !validUtcTimestamp(updated_at) ||
       typeof format !== "string" ||
       UNSAFE_SINGLE_LINE.test(format) ||
+      !FORMAT_PATTERN.test(format.trim()) ||
       typeof size_bytes !== "number" ||
       !Number.isSafeInteger(size_bytes) ||
-      size_bytes < 0
+      size_bytes < 0 ||
+      size_bytes > MAX_SIZE_BYTES
     )
       throw new Error("Invalid publication metadata");
 
@@ -133,12 +191,12 @@ export function parseShowcaseFeed(data: unknown, feedUrl: string): ShowcaseFeed 
       credit,
       poster_url: publicationUrl(item.poster_url, origin, id, "poster/"),
       poster_width,
-      poster_height,
+      poster_height: poster_height as number | null,
       embed_url: publicationUrl(item.embed_url, origin, id, "embed/"),
       viewer_url: publicationUrl(item.viewer_url, origin, id, ""),
       published_at,
       updated_at,
-      format,
+      format: format.trim(),
       size_bytes,
     };
   });
@@ -157,6 +215,7 @@ export async function fetchShowcaseFeed(feedUrl: string, signal?: AbortSignal): 
       method: "GET",
       credentials: "omit",
       mode: "cors",
+      redirect: "error",
       cache: "no-cache",
       signal: controller.signal,
     });
@@ -182,4 +241,21 @@ export function formatPublishedDate(value: string): string {
 
 export function formatSceneFormat(value: string): string {
   return value.toLowerCase() === "licht" ? ".licht" : value.toUpperCase();
+}
+
+const sizeUnits = ["B", "KB", "MB", "GB", "TB"];
+const sizeNumber = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+
+export function formatCompactSize(bytes: number): string {
+  if (bytes <= 0) return "";
+  let unit = 0;
+  while (bytes >= 1000 && unit < sizeUnits.length - 1) {
+    bytes /= 1000;
+    unit++;
+  }
+  return `${sizeNumber.format(bytes)} ${sizeUnits[unit]}`;
+}
+
+export function formatStoredSize(bytes: number): string {
+  return bytes > 0 ? `${formatCompactSize(bytes)} stored` : "";
 }

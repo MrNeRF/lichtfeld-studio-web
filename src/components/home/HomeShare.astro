@@ -25,7 +25,7 @@ const facts = [
     title: "You decide who sees it",
     text: "Scenes stay private until you create a link or publish them in the public gallery.",
   },
-  { title: "Put it on your own site", text: "Every link has an embed code for a page or a portfolio." },
+  { title: "Put it on your own site", text: "Embed a shared scene on your website." },
 ];
 ---
 
@@ -89,7 +89,15 @@ const facts = [
           >
             Open my scenes
           </a>
-          <a class="home-share__open" href={withBase(base, "/showcase/")}>Explore the gallery</a>
+          <a
+            class="home-share__open"
+            href={withBase(base, "/showcase/")}
+            data-analytics-event={ANALYTICS_EVENTS.ctaClicked}
+            data-analytics-prop-placement="home_share"
+            data-analytics-prop-target="showcase_gallery"
+          >
+            Explore the gallery
+          </a>
         </div>
       </div>
     </div>
@@ -176,6 +184,10 @@ const facts = [
     font-size: 0.92rem;
     font-weight: 600;
     text-underline-offset: 0.2em;
+  }
+
+  .home-share__open[data-analytics-prop-target="showcase_gallery"] {
+    color: var(--color-primary-link);
   }
 
   .home-share__open:hover {

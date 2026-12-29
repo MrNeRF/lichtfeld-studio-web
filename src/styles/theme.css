@@ -88,6 +88,7 @@
   --page-bg: var(--body-background);
 
   /* Card tokens (flat: solid fill, hairline border, no shadow/lift) */
+  --stage-bg: #0a0c10;
   --card-bg: #ffffff;
   --card-border: rgba(15, 23, 42, 0.1);
   --card-shadow: none;

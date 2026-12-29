@@ -14,6 +14,25 @@ const dispatch = (target: EventTarget, type: string, props = {}) =>
 class NodeStub extends EventTarget {
   children: NodeStub[] = [];
   parent?: NodeStub;
+  get parentElement() {
+    return this.parent;
+  }
+  get firstChild() {
+    return this.children[0] ?? null;
+  }
+  get isConnected() {
+    return document.body.contains(this as unknown as Node);
+  }
+  open = false;
+  className = "";
+  classList = {
+    toggle: (name: string, on: boolean) => {
+      const names = new Set(this.className.split(" ").filter(Boolean));
+      if (on) names.add(name);
+      else names.delete(name);
+      this.className = [...names].join(" ");
+    },
+  };
   dataset: Record<string, string> = {};
   attributes: Record<string, string> = {};
   hidden = false;
@@ -22,7 +41,24 @@ class NodeStub extends EventTarget {
   textContent = "";
   value = "";
   title = "";
-  src = "";
+  allow = "";
+  allowFullscreen = false;
+  crossOrigin = "";
+  referrerPolicy = "";
+  #src = "";
+  srcSnapshot?: { crossOrigin: string; referrerPolicy: string; sandbox: string | null; allow: string };
+  get src() {
+    return this.#src;
+  }
+  set src(next: string) {
+    this.#src = next;
+    this.srcSnapshot = {
+      crossOrigin: this.crossOrigin,
+      referrerPolicy: this.referrerPolicy,
+      sandbox: this.attributes.sandbox ?? null,
+      allow: this.allow,
+    };
+  }
   href = "";
   contentWindow = {};
   top = 0;
@@ -33,37 +69,54 @@ class NodeStub extends EventTarget {
   constructor(public tag = "div") {
     super();
   }
-  set innerHTML(_: string) {
-    throw new Error("Use textContent");
-  }
-  closest() {
-    return null;
+  closest(selector: string): NodeStub | null {
+    if (selector === "[hidden], [inert]" && (this.hidden || this.inert)) return this;
+    return this.parent?.closest(selector) ?? null;
   }
   select() {}
   setAttribute(key: string, value: string) {
     this.attributes[key] = value;
   }
+  getAttribute(key: string) {
+    return this.attributes[key] ?? null;
+  }
+  removeAttribute(key: string) {
+    delete this.attributes[key];
+    if (key === "href") this.href = "";
+  }
   appendChild(child: NodeStub) {
-    child.parent = this;
-    this.children.push(child);
+    this.insertBefore(child, null);
   }
   replaceChildren(...nodes: NodeStub[]) {
-    this.children = [];
+    this.textContent = "";
+    for (const child of [...this.children]) child.remove();
     nodes.forEach((node) => this.appendChild(node));
   }
-  insertBefore(child: NodeStub, before: NodeStub) {
+  replaceWith(node: NodeStub) {
+    this.parent?.insertBefore(node, this);
+    this.remove();
+  }
+  insertBefore(child: NodeStub, before: NodeStub | null) {
+    child.remove();
     child.parent = this;
-    this.children.splice(this.children.indexOf(before), 0, child);
+    this.children.splice(before ? this.children.indexOf(before) : this.children.length, 0, child);
   }
   remove() {
-    if (this.parent) this.parent.children = this.parent.children.filter((child) => child !== this);
+    if (!this.parent) return;
+    if (this.contains(document.activeElement as unknown as NodeStub))
+      Object.assign(document, { activeElement: document.body });
+    this.parent.children = this.parent.children.filter((child) => child !== this);
+    this.parent = undefined;
   }
   querySelectorAll(selector: string): NodeStub[] {
-    const tags = selector.split(",").map((part) => part.trim().split("[")[0]);
-    return this.children.flatMap((child) => [
-      ...(tags.includes(child.tag) ? [child] : []),
-      ...child.querySelectorAll(selector),
-    ]);
+    const matches = (child: NodeStub) =>
+      selector.split(",").some((part) => {
+        const term = part.trim();
+        if (term.startsWith(".")) return child.className.split(" ").includes(term.slice(1));
+        if (term === '[aria-pressed="true"]') return child.attributes["aria-pressed"] === "true";
+        return term.split("[")[0] === child.tag;
+      });
+    return this.children.flatMap((child) => [...(matches(child) ? [child] : []), ...child.querySelectorAll(selector)]);
   }
   querySelector(selector: string) {
     return this.querySelectorAll(selector)[0];
@@ -75,9 +128,10 @@ class NodeStub extends EventTarget {
   getBoundingClientRect() {
     return { top: this.top, bottom: this.top + 400 };
   }
-  scrollIntoView() {}
+  scrollIntoView = vi.fn();
   focus() {
     Object.assign(document, { activeElement: this });
+    dispatch(this, "focus");
   }
   click() {
     dispatch(this, "click");
@@ -90,14 +144,19 @@ class NodeStub extends EventTarget {
 
 async function setup({
   scene = "",
+  query = "",
+  feedUrl = origin + "/gallery/showcase.json",
+  canonicalUrl = "https://lichtfeld.io/showcase/",
   items = fixture.items,
   mobile = false,
   saveData = false,
   offscreen = false,
   error = false,
+  fullscreenEnabled = true,
 } = {}) {
   vi.useFakeTimers();
   const nodes = Object.fromEntries([...page.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => [id, new NodeStub()]));
+  nodes["browse-close"].tag = "button";
   nodes.browse.hidden = true;
   nodes["share-fallback"].hidden = true;
   nodes.browse.appendChild(nodes["browse-close"]);
@@ -107,14 +166,14 @@ async function setup({
   nodes.screen.top = offscreen ? 1000 : 0;
   const root = Object.assign(nodes.showcase, {
     dataset: {
-      feedUrl: origin + "/gallery/showcase.json",
-      canonicalUrl: "https://lichtfeld.io/showcase/",
+      feedUrl,
+      canonicalUrl,
       state: "loading",
       view: "player",
     },
     querySelector: (selector: string) => nodes[selector.slice(1)],
   });
-  const location = new URL("https://lichtfeld.io/showcase/");
+  const location = new URL("https://lichtfeld.io/showcase/" + query);
   if (scene) location.searchParams.set("scene", scene);
   let drawerMatches = mobile;
   const drawerListeners: Array<() => void> = [];
@@ -133,12 +192,26 @@ async function setup({
     IntersectionObserver: class {},
   });
   const body = new NodeStub("body");
+  const header = new NodeStub("header");
+  header.className = "site-header";
+  const main = new NodeStub("main");
+  const inertSibling = new NodeStub();
+  inertSibling.inert = true;
+  for (const node of [header, main, inertSibling]) body.appendChild(node);
+  main.appendChild(root);
+  for (const id of ["rail", "player", "gallery-message", "announcement", "feedback"]) root.appendChild(nodes[id]);
+  for (const id of ["exit-fullscreen", "screen", "browse"]) nodes.player.appendChild(nodes[id]);
+  for (const id of ["scene-stepper", "more-grid", "browse-toggle", "fullscreen", "share", "description-toggle"]) {
+    nodes.rail.appendChild(nodes[id]);
+  }
   const doc = Object.assign(new EventTarget(), {
+    title: "Original gallery title",
+    querySelector: vi.fn((): NodeStub | null => null),
     body,
     createElement: (tag: string) => new NodeStub(tag),
     documentElement: { classList: { toggle: vi.fn() } },
     hidden: false,
-    fullscreenEnabled: true,
+    fullscreenEnabled,
     activeElement: null as NodeStub | null,
     fullscreenElement: null as NodeStub | null,
     exitFullscreen: vi.fn(async () => {
@@ -176,8 +249,8 @@ async function setup({
   vi.stubGlobal("getComputedStyle", () => ({ gridTemplateColumns: "300px" }));
   await initShowcase(root as unknown as HTMLElement);
   const frame = () => nodes.screen.querySelector("iframe");
-  const message = (event: string, id = first.id, source = frame().contentWindow) =>
-    dispatch(win, "message", { source, origin, data: { type: "lichtfeld.showcase.v1", id, event } });
+  const message = (event: string, id = first.id, source = frame().contentWindow, code?: string) =>
+    dispatch(win, "message", { source, origin, data: { type: "lichtfeld.showcase.v1", id, event, code } });
   const refresh = async (next: typeof items) => {
     fetch.mockResolvedValueOnce(Response.json({ version: 1, items: next }));
     await vi.advanceTimersByTimeAsync(15_000);
@@ -188,6 +261,8 @@ async function setup({
   };
   return {
     root,
+    header,
+    inertSibling,
     nodes,
     win,
     doc,
@@ -253,7 +328,8 @@ describe("showcase runtime", () => {
   });
 
   it("recovers on retry without a fallback scene", async () => {
-    const { nodes, root, frame } = await setup({ error: true });
+    const { nodes, root, frame, doc } = await setup({ error: true });
+    expect(doc.title).toBe("Original gallery title");
     expect(root.dataset.state).toBe("error");
     expect(frame()).toBeUndefined();
     nodes["gallery-message"].querySelector("button").click();
@@ -288,23 +364,40 @@ describe("showcase runtime", () => {
     expect(track.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.viewerFirstFrame)).toHaveLength(1);
   });
 
-  it("preserves the active viewer across reorders and edits, replaces changed embeds and removes unpublished scenes", async () => {
+  it("preserves the active viewer across reorders and edits, rejects smuggled embed queries and removes unpublished scenes", async () => {
     const { nodes, root, frame, refresh } = await setup();
     const original = frame();
     const edited = { ...first, title: "<img src=x>" };
     await refresh([second, edited]);
     expect(frame()).toBe(original);
     expect(nodes["scene-title"].textContent).toBe(edited.title);
-    const updated = { ...edited, embed_url: first.embed_url + "?v=2" };
-    await refresh([second, updated]);
-    expect(frame()).not.toBe(original);
-    expect(frame().src).toBe(updated.embed_url);
+    const smuggled = { ...edited, embed_url: first.embed_url + "?v=2" };
+    await refresh([second, smuggled]);
+    expect(frame()).toBe(original);
+    expect(frame().src).toBe(first.embed_url);
     await refresh([second]);
+    expect(frame()).not.toBe(original);
     expect(frame().src).toBe(second.embed_url);
     expect(nodes.notice.children).toHaveLength(1);
     await refresh([]);
     expect(frame()).toBeUndefined();
     expect(root.dataset.state).toBe("empty");
+  });
+
+  it("leaves a cancelled native share alone and ignores a late clipboard success", async () => {
+    const { nodes, writeText, track } = await setup({ mobile: true });
+    Object.assign(navigator, { share: vi.fn().mockRejectedValue(Object.assign(new Error(), { name: "AbortError" })) });
+    nodes.share.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(writeText).not.toHaveBeenCalled();
+    Object.assign(navigator, { share: undefined });
+    nodes.share.click();
+    nodes["scene-next"].click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(writeText).toHaveBeenCalledOnce();
+    expect(nodes.feedback.textContent).toBe("");
+    expect(nodes.share.dataset.copied).toBeUndefined();
+    expect(track).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.showcaseShared, expect.anything());
   });
 
   it("uses native sharing on touch devices and keeps failed posters readable", async () => {
@@ -315,8 +408,9 @@ describe("showcase runtime", () => {
     expect(share).toHaveBeenCalledWith({ title: first.title, url: "https://lichtfeld.io/showcase/?scene=" + first.id });
     expect(writeText).not.toHaveBeenCalled();
     const poster = nodes.screen.querySelector("img");
+    const container = poster.parent;
     dispatch(poster, "error");
-    expect(poster.parent?.children[0].textContent).toBe(first.title);
+    expect(container?.children[0].textContent).toBe(first.title);
   });
 
   it("polls only while visible and revalidates on return and bfcache restore", async () => {
@@ -343,6 +437,9 @@ describe("showcase runtime", () => {
     message("ready");
     message("unavailable");
     expect(frame()).toBeUndefined();
+    expect(nodes.screen.querySelector("button")).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(nodes.screen.querySelector("button").textContent).toBe("Retry");
     expect(track.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.viewerError)).toEqual(
       Array(2).fill(["viewer_error", { scene: first.id }]),
     );
@@ -463,5 +560,339 @@ describe("showcase runtime", () => {
     doc.fullscreenElement = nodes.player;
     dispatch(doc, "fullscreenchange");
     expect(doc.exitFullscreen).toHaveBeenCalled();
+  });
+});
+
+describe("showcase lifecycle and interaction", () => {
+  it("excludes a removed publication immediately, even across stale feeds, and accepts a fresh publication", async () => {
+    const { message, nodes, frame, fetch, refresh, doc } = await setup({ scene: first.id, items: [first] });
+    nodes.fullscreen.click();
+    message("unavailable", first.id, undefined, "publication_removed");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(frame()).toBeUndefined();
+    expect(doc.fullscreenElement).toBeNull();
+    expect(nodes.screen.children).toHaveLength(0);
+    expect(nodes.standalone.href).toBe("");
+    expect(nodes["scene-title"].textContent).toBe("");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(frame()).toBeUndefined();
+    expect(nodes["gallery-message"].querySelector("button")).toBeUndefined();
+    await refresh([first, second]);
+    expect(frame().src).toBe(second.embed_url);
+    expect(nodes["more-grid"].children).toHaveLength(0);
+    await refresh([first, second, third]);
+    expect(frame().src).toBe(second.embed_url);
+    expect(nodes["more-grid"].children.map((card) => card.dataset.scene)).toEqual([third.id]);
+  });
+
+  it("removes an unpublished scene from both grids and exits Focus even with alternatives", async () => {
+    const { nodes, root, message, frame } = await setup({ fullscreenEnabled: false });
+    nodes["browse-toggle"].click();
+    nodes["browse-close"].click();
+    nodes.fullscreen.click();
+    message("error", first.id, undefined, "publication_removed");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(root.dataset.focus).toBeUndefined();
+    expect(frame().src).toBe(second.embed_url);
+    expect(nodes.standalone.href).toBe(second.viewer_url);
+    for (const grid of [nodes["browse-grid"], nodes["more-grid"]]) {
+      expect(grid.children.map((card) => card.dataset.scene)).not.toContain(first.id);
+    }
+  });
+
+  it.each(["gone", "edited", "failed"])("revalidates before offering recovery on unavailable (%s)", async (result) => {
+    const { message, nodes, frame, fetch, doc } = await setup();
+    fetch.mockResolvedValueOnce(
+      result === "failed"
+        ? new Response(null, { status: 503 })
+        : Response.json({ version: 1, items: result === "gone" ? [second] : [{ ...first, title: "Edited" }] }),
+    );
+    frame().focus();
+    message("unavailable");
+    expect(frame()).toBeUndefined();
+    expect(nodes.screen.querySelector("button")).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(0);
+    if (result === "gone") {
+      expect(frame().src).toBe(second.embed_url);
+      expect(nodes.screen.querySelector("a")).toBeUndefined();
+    } else {
+      const retry = nodes.screen.querySelector("button");
+      expect(retry.textContent).toBe("Retry");
+      expect(doc.activeElement).toBe(retry);
+      expect(nodes.screen.querySelector("a").href).toBe(first.viewer_url);
+    }
+  });
+
+  it("preserves a healthy viewer on a failed background poll", async () => {
+    const { frame, fetch, message, nodes } = await setup();
+    const original = frame();
+    message("ready");
+    fetch.mockRejectedValueOnce(new Error("offline"));
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(frame()).toBe(original);
+    expect(nodes.screen.dataset.phase).toBe("ready");
+  });
+
+  it("moves focus from Explore to the stage and from the failed viewer to Retry", async () => {
+    const { nodes, frame, doc, message } = await setup({ mobile: true });
+    const explore = nodes.screen.querySelector("button");
+    explore.focus();
+    explore.click();
+    expect(doc.activeElement).toBe(nodes.player);
+    frame().focus();
+    message("error", first.id, undefined, "viewer_unavailable");
+    expect(doc.activeElement).toBe(nodes.screen.querySelector("button"));
+    doc.activeElement?.click();
+    frame().focus();
+    doc.body.focus();
+    message("error", first.id, undefined, "unsupported_device");
+    expect(doc.activeElement).toBe(nodes.screen.querySelector("button"));
+  });
+
+  it("resets hidden metadata, actions, grids and title when the last publication disappears", async () => {
+    const { nodes, doc, refresh, writeText } = await setup({ scene: "  " });
+    expect(nodes.notice.children).toHaveLength(0);
+    expect(doc.title).toBe(first.title + " | LichtFeld Gallery");
+    expect(nodes["scene-size"].textContent).toBe("148.3 MB stored");
+    nodes["scene-next"].click();
+    expect(doc.title).toBe(second.title + " | LichtFeld Gallery");
+    await refresh([first, { ...second, title: "Renamed", description: "x".repeat(221) }]);
+    expect(doc.title).toBe("Renamed | LichtFeld Gallery");
+    nodes["browse-toggle"].click();
+    nodes["browse-close"].click();
+    writeText.mockRejectedValueOnce(new Error("no clipboard"));
+    nodes.share.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(nodes["share-fallback-url"].value).toContain(second.id);
+    doc.hidden = false;
+    const response = Response.json({ version: 1, items: [] });
+    vi.mocked(fetch).mockResolvedValueOnce(response);
+    dispatch(doc, "visibilitychange");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.title).toBe("Original gallery title");
+    for (const id of [
+      "scene-title",
+      "credit",
+      "format",
+      "scene-size",
+      "published",
+      "description",
+      "notice",
+      "scene-counter",
+      "more-grid",
+      "browse-grid",
+      "feedback",
+    ]) {
+      expect(nodes[id].children).toHaveLength(0);
+      expect(nodes[id].textContent).toBe("");
+    }
+    expect(nodes["description-toggle"].hidden).toBe(true);
+    expect(nodes.standalone.href).toBe("");
+    expect(nodes["share-fallback"].hidden).toBe(true);
+    expect(nodes["share-fallback-url"].value).toBe("");
+    expect(nodes.share.dataset.copied).toBeUndefined();
+  });
+
+  it("isolates Focus mode, handles Escape and F, and exits on empty", async () => {
+    const { root, nodes, doc, header, inertSibling, refresh, track } = await setup({
+      mobile: true,
+      fullscreenEnabled: false,
+    });
+    expect(nodes.fullscreen.hidden).toBe(false);
+    header.focus();
+    dispatch(doc, "keydown", { key: "f" });
+    expect(root.dataset.focus).toBeUndefined();
+    nodes.player.focus();
+    doc.querySelector.mockReturnValueOnce(new NodeStub("dialog"));
+    dispatch(doc, "keydown", { key: "f" });
+    expect(root.dataset.focus).toBeUndefined();
+    dispatch(doc, "keydown", { key: "f" });
+    expect(root.dataset.focus).toBe("true");
+    expect(nodes.fullscreen.attributes["aria-pressed"]).toBe("true");
+    expect(doc.documentElement.classList.toggle).toHaveBeenCalledWith("showcase-focus-open", true);
+    expect(nodes.rail.inert && header.inert).toBe(true);
+    expect(nodes.player.inert).toBe(false);
+    expect(doc.activeElement).toBe(nodes["exit-fullscreen"]);
+    dispatch(doc, "keydown", { key: "Escape" });
+    expect(root.dataset.focus).toBeUndefined();
+    expect(doc.activeElement).toBe(nodes.fullscreen);
+    expect(nodes.fullscreen.attributes["aria-pressed"]).toBe("false");
+    expect(header.inert).toBe(false);
+    expect(inertSibling.inert).toBe(true);
+    expect(track.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.showcaseFullscreenToggled)).toHaveLength(2);
+    nodes.fullscreen.click();
+    await refresh([]);
+    expect(root.dataset.focus).toBeUndefined();
+    expect(header.inert || nodes.rail.inert).toBe(false);
+    expect(doc.documentElement.classList.toggle).toHaveBeenCalledWith("showcase-focus-open", false);
+  });
+
+  it("isolates mobile Browse and restores a visible control if the invoker vanishes", async () => {
+    const { nodes, doc, header, inertSibling, refresh } = await setup({ mobile: true });
+    nodes["browse-toggle"].click();
+    expect(nodes.browse.attributes).toMatchObject({ role: "dialog", "aria-modal": "true" });
+    expect(header.inert && nodes.rail.inert && nodes.screen.inert).toBe(true);
+    dispatch(doc, "keydown", { key: "Tab", shiftKey: true });
+    expect(doc.activeElement).toBe(nodes["browse-grid"].children.at(-1));
+    dispatch(doc, "keydown", { key: "Tab" });
+    expect(doc.activeElement).toBe(nodes["browse-close"]);
+    await refresh([first]);
+    expect(nodes.browse.attributes).toMatchObject({ role: "region", "aria-modal": "false" });
+    expect(header.inert || nodes.rail.inert || nodes.screen.inert).toBe(false);
+    expect(inertSibling.inert).toBe(true);
+    expect(doc.activeElement).toBe(nodes.screen.querySelector("button"));
+    await refresh([first, second]);
+    nodes["browse-toggle"].click();
+    nodes["browse-toggle"].remove();
+    nodes["browse-close"].click();
+    expect(doc.activeElement).toBe(nodes.screen.querySelector("button"));
+  });
+
+  it("builds Browse lazily and updates keyed cards without reloading unchanged thumbnails", async () => {
+    const { nodes, refresh, doc } = await setup({ mobile: true });
+    const rail = nodes["more-grid"];
+    const grid = nodes["browse-grid"];
+    expect(grid.children).toHaveLength(0);
+    const row = rail.children[1];
+    const thumb = row.querySelector("img");
+    expect(row.querySelector(".scene-meta").textContent).toBe(".licht · 115.2 MB");
+    nodes["browse-toggle"].click();
+    const [one, two, three] = grid.children;
+    const photo = three.querySelector("img");
+    expect(one.querySelector(".scene-badge").textContent).toBe("Now viewing");
+    two.click();
+    expect(doc.activeElement).toBe(nodes.screen.querySelector("button"));
+    expect(rail.children[1]).toBe(row);
+    expect(row.querySelector("img")).toBe(thumb);
+    nodes["browse-toggle"].click();
+    expect(two.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect(two.attributes["aria-pressed"]).toBe("true");
+    expect(one.querySelector(".scene-badge").textContent).toBe("");
+    const edit = {
+      ...third,
+      title: "Renamed",
+      credit: "New credit",
+      description: "New excerpt",
+      format: "ssog",
+      size_bytes: 2000,
+    };
+    await refresh([edit, second, first]);
+    expect(grid.children[0]).toBe(three);
+    expect(rail.children[0]).toBe(row);
+    expect(three.querySelector("img")).toBe(photo);
+    expect(row.querySelector("img")).toBe(thumb);
+    expect(row.querySelector(".scene-meta").textContent).toBe("SSOG · 2 KB");
+    expect(three.querySelector(".scene-meta").textContent).toBe("2 KB");
+    expect(three.querySelector(".scene-name").textContent).toBe(edit.title);
+    expect(three.querySelector(".scene-excerpt").textContent).toBe(edit.description);
+    expect(three.querySelector(".scene-byline").textContent).toBe(edit.credit);
+    expect(three.querySelector(".scene-format-badge").textContent).toBe("SSOG");
+    await refresh([{ ...edit, poster_url: third.poster_url.split("?")[0] + "?v=2" }, second, first]);
+    expect(three.querySelector("img")).not.toBe(photo);
+    expect(row.querySelector("img")).not.toBe(thumb);
+  });
+
+  it("preserves stepper focus and leaves single-scene arrows unconsumed", async () => {
+    const { nodes, doc, refresh } = await setup();
+    for (const id of ["scene-next", "scene-prev"]) {
+      nodes[id].click();
+      expect(doc.activeElement).toBe(nodes[id]);
+    }
+    await refresh([first]);
+    nodes.player.focus();
+    for (const key of ["ArrowLeft", "ArrowRight"]) {
+      const event = Object.assign(new Event("keydown", { cancelable: true }), { key });
+      expect(doc.dispatchEvent(event)).toBe(true);
+    }
+  });
+
+  it.each(["x".repeat(221), "One\n\nTwo\n\nThree"])(
+    "clamps long descriptions and resets on selection %#",
+    async (description) => {
+      const { nodes } = await setup({ items: [{ ...first, description }, second] });
+      const toggle = nodes["description-toggle"];
+      expect(toggle.hidden).toBe(false);
+      expect(nodes.description.className).toContain("is-clamped");
+      toggle.click();
+      expect(toggle.textContent).toBe("Show less");
+      expect(toggle.attributes["aria-expanded"]).toBe("true");
+      expect(nodes.description.className).not.toContain("is-clamped");
+      toggle.click();
+      expect(toggle.textContent).toBe("Read more");
+      toggle.click();
+      nodes["scene-next"].click();
+      expect(toggle.hidden).toBe(true);
+      nodes["scene-prev"].click();
+      expect(toggle.attributes["aria-expanded"]).toBe("false");
+      expect(nodes.description.className).toContain("is-clamped");
+    },
+  );
+
+  it("morphs Copy link for 2200ms, clears on selection and tracks only help opens", async () => {
+    const { nodes, track } = await setup();
+    nodes.share.click();
+    await vi.advanceTimersByTimeAsync(2199);
+    expect(nodes.share.dataset.copied).toBe("true");
+    expect(nodes.share.querySelector("i").className).toContain("bi-check");
+    expect(nodes.share.querySelector(".share-label").textContent).toBe("Copied");
+    expect(nodes.feedback.textContent).toBe("Link copied to clipboard!");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(nodes.share.dataset.copied).toBeUndefined();
+    expect(nodes.share.querySelector(".share-label").textContent).toBe("Copy link");
+    nodes.share.click();
+    await vi.advanceTimersByTimeAsync(0);
+    nodes["scene-next"].click();
+    expect(nodes.share.dataset.copied).toBeUndefined();
+    expect(nodes.feedback.textContent).toBe("");
+    const help = nodes["shortcuts-help"];
+    help.open = true;
+    dispatch(help, "toggle");
+    help.open = false;
+    dispatch(help, "toggle");
+    expect(track.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.showcaseHelpOpened)).toEqual([
+      [ANALYTICS_EVENTS.showcaseHelpOpened, { scene: second.id }],
+    ]);
+  });
+
+  it("hardens iframe sandbox, minimal allow, and anonymous crossOrigin poster before assigning src", async () => {
+    const { nodes, frame } = await setup();
+    const iframe = frame();
+    expect(iframe.srcSnapshot).toEqual({
+      crossOrigin: "",
+      referrerPolicy: "no-referrer",
+      sandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-pointer-lock",
+      allow: "fullscreen",
+    });
+    expect(iframe.attributes.sandbox).not.toMatch(/allow-top-navigation|allow-modals|allow-forms|allow-downloads/);
+    expect(iframe.allow).toBe("fullscreen");
+    const poster = nodes.screen.querySelector("img");
+    expect(poster.srcSnapshot).toMatchObject({
+      crossOrigin: "anonymous",
+      referrerPolicy: "no-referrer",
+    });
+    const railThumb = nodes["more-grid"].querySelector("img");
+    expect(railThumb.srcSnapshot).toMatchObject({
+      crossOrigin: "anonymous",
+      referrerPolicy: "no-referrer",
+    });
+  });
+
+  it("degrades gracefully on malformed runtime feedUrl and falls back on unsafe canonicalUrl", async () => {
+    const bad = await setup({ feedUrl: "https://portal.lichtfeld.io/gallery/showcase.json?evil=1" });
+    expect(bad.root.dataset.state).toBe("error");
+    expect(bad.frame()).toBeUndefined();
+    expect(bad.fetch).not.toHaveBeenCalled();
+
+    const unsafeCanonical = await setup({ canonicalUrl: "javascript:alert(1)" });
+    unsafeCanonical.nodes.share.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(unsafeCanonical.writeText).toHaveBeenCalledWith("https://lichtfeld.io/showcase/?scene=" + first.id);
+  });
+
+  it("treats duplicate ?scene= query parameters deterministically as unavailable", async () => {
+    const { nodes, frame } = await setup({ query: `?scene=${second.id}&scene=${third.id}` });
+    expect(nodes.notice.children[0].textContent).toMatch(/no longer available/);
+    expect(frame().src).toBe(first.embed_url);
   });
 });

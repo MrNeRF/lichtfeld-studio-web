@@ -30,6 +30,15 @@ describe("portal viewer bridge", () => {
     expect(parse(payload, { origin: origin + ".example" })).toBeNull();
     expect(parse(payload, { source: {} })).toBeNull();
     expect(parse(payload, { source: null })).toBeNull();
+    const detached = { contentWindow: null } as unknown as HTMLIFrameElement;
+    expect(
+      parseShowcaseBridgeMessage(
+        { data: payload, origin, source: null } as unknown as MessageEvent,
+        origin,
+        detached,
+        first.id,
+      ),
+    ).toBeNull();
   });
   it.each([
     null,
@@ -38,7 +47,11 @@ describe("portal viewer bridge", () => {
     { ...payload, type: "other" },
     { ...payload, id: other.id },
     { ...payload, event: "load" },
-    { ...payload, code: "arbitrary" },
+    { ...payload, event: 123 },
+    { ...payload, event: "ready", code: "timeout" },
+    { ...payload, event: "loading", code: "viewer_unavailable" },
+    { ...payload, event: "error", code: 404 },
+    { ...payload, event: "error", code: "arbitrary" },
   ])("ignores invalid or stale messages %#", (data) => {
     expect(parse(data)).toBeNull();
   });

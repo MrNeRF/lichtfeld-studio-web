@@ -1,1586 +1,671 @@
 ---
-/**
- * Showcase page for 3D Gaussian Splat demos.
- *
- * YouTube-style layout with:
- * - 16:9 constrained viewer with control bar overlay
- * - Title section below viewer
- * - Description box with share button
- * - Scene gallery grid (replacing comments area)
- *
- * @module pages/showcase
- */
 import Layout from "@/layouts/Layout.astro";
-import Splat from "@/components/Splat.astro";
-import SceneCard from "@/components/showcase/SceneCard.astro";
-import { SHOWCASE_SCENES, DEFAULT_SCENE_ID } from "@/constants/scenes";
-import type { ControlScheme, IdleAnimationType } from "@/constants/scenes";
-import { renderSceneAttributionHtml } from "@/script/showcase/runtime/renderSceneAttributionHtml";
-import { renderSceneDescriptionHtml } from "@/script/showcase/runtime/renderSceneDescriptionHtml";
-import { sceneDownloadSize } from "@/utils/sceneDownloadSize";
+import { SITE } from "@/config/site.config";
+import { resolveShowcaseFeedUrl } from "@/script/showcase/feed";
+import { skeletonRows } from "@/script/showcase/render";
+import { withBase } from "@/utils/navigation";
 
-// Base path for asset URLs
-const base = import.meta.env.BASE_URL;
-
-// SEO metadata
-const seoTitle = "Interactive 3D Gaussian Splatting Gallery";
-const seoDescription =
-  "Explore an interactive 3D Gaussian Splatting scene from LichtFeld Studio directly in your browser.";
-
-// Get the default scene for initial display
-const defaultScene = SHOWCASE_SCENES.find((s) => s.id === DEFAULT_SCENE_ID) ?? SHOWCASE_SCENES[0];
-const defaultControlScheme = defaultScene?.controlScheme ?? "both";
-const defaultIdleAnimation = defaultScene?.idleAnimation ?? "none";
-const moreScenesCount = 2;
-const defaultPreviewSrc = defaultScene?.previewImage
-  ? `${base}static/${defaultScene.folderName}/${defaultScene.previewImage}`
-  : `${base}static/${defaultScene.folderName}/preview.webp`;
-
-function pickMoreSceneIds(
-  sceneIds: string[],
-  currentSceneId: string,
-  count: number,
-  random: () => number = Math.random,
-): string[] {
-  const remainingSceneIds = sceneIds.filter((sceneId) => sceneId !== currentSceneId);
-  const selectionCount = Math.min(Math.max(count, 0), remainingSceneIds.length);
-  const selectedSceneIds: string[] = [];
-
-  for (let selectionIndex = 0; selectionIndex < selectionCount; selectionIndex += 1) {
-    const randomIndex = Math.floor(random() * remainingSceneIds.length);
-    const [selectedSceneId] = remainingSceneIds.splice(randomIndex, 1);
-
-    if (!selectedSceneId) {
-      break;
-    }
-
-    selectedSceneIds.push(selectedSceneId);
-  }
-
-  return selectedSceneIds;
-}
-
-const defaultMoreSceneIds = pickMoreSceneIds(
-  SHOWCASE_SCENES.map((scene) => scene.id),
-  DEFAULT_SCENE_ID,
-  moreScenesCount,
-  () => 0,
+const feedUrl = resolveShowcaseFeedUrl(
+  import.meta.env.PUBLIC_PORTAL_SHOWCASE_URL || import.meta.env.PUBLIC_PORTAL_BASE_URL,
 );
-
-// Build a JSON map of scene data for client-side use
-const sceneDataMap = Object.fromEntries(
-  SHOWCASE_SCENES.map((s) => [
-    s.id,
-    {
-      folder: s.folderName,
-      controlScheme: s.controlScheme ?? "both",
-      idleAnimation: s.idleAnimation ?? "none",
-      name: s.name,
-      descriptionHtml: renderSceneDescriptionHtml(s.description),
-      attributionHtml: renderSceneAttributionHtml(s.credits),
-      assetFile: s.assetFile,
-      documentFile: s.documentFile,
-      skyboxImage: s.skyboxImage,
-      previewSrc: s.previewImage
-        ? `${base}static/${s.folderName}/${s.previewImage}`
-        : `${base}static/${s.folderName}/preview.webp`,
-      mobilePreviewSrc: `${base}static/${s.folderName}/${s.mobilePreviewImage}`,
-      downloadSize: sceneDownloadSize(s.folderName),
-    },
-  ]),
-);
-
-/**
- * Generate control hints text based on control scheme.
- */
-function getControlHints(scheme: ControlScheme): string {
-  switch (scheme) {
-    case "orbit":
-      return "Left-drag: Orbit • Scroll: Zoom";
-    case "fly":
-      return "WASD: Move • Right-drag: Look";
-    case "both":
-    default:
-      return "Left-drag: Orbit • WASD: Move • Scroll: Zoom";
-  }
-}
-
-const defaultControlHints = getControlHints(defaultControlScheme);
+const canonicalShowcaseUrl = new URL(withBase(import.meta.env.BASE_URL, "/showcase/"), Astro.site ?? SITE.url).href;
+const title = "Interactive 3D Gaussian Splatting Gallery";
+const description =
+  "Explore interactive 3D Gaussian splatting scenes published with LichtFeld Studio directly in your browser.";
 ---
 
-<Layout title={seoTitle} description={seoDescription} hideFooter={true}>
-  <div class="showcase-page">
-    <div class="showcase-layout">
-      <!-- ====================================================================
-           Viewer Section with Control Bar Overlay
-           ==================================================================== -->
-      <section class="showcase-player">
-        <div class="showcase-player__container" id="player-container" data-view="scene">
-          <div class="showcase-player__native-viewer" id="native-viewer">
-            <Splat
-              scene={defaultScene.folderName}
-              previewSrc={defaultPreviewSrc}
-              assetFile={defaultScene.assetFile}
-              documentFile={defaultScene.documentFile}
-              skyboxImage={defaultScene.skyboxImage}
-              controlScheme={defaultControlScheme}
-              progressPosition="center"
-              enablePoseCycling={false}
-              idleAnimation={defaultIdleAnimation}
-              loadOnTapOnMobile={true}
-              mobilePreviewSrc={sceneDataMap[defaultScene.id].mobilePreviewSrc}
-              downloadSize={sceneDataMap[defaultScene.id].downloadSize}
-              previewLoading="eager"
-              previewFetchPriority="high"
-            />
-          </div>
-          <div class="showcase-player__browse" id="browse-scenes-panel" aria-hidden="true">
-            <div class="showcase-player__browse-scroll">
-              <div class="showcase-player__browse-header">
-                <h2 class="showcase-player__browse-title">Browse More Scenes</h2>
-                <button
-                  type="button"
-                  class="showcase-player__btn showcase-player__btn--browse showcase-player__btn--browse-secondary"
-                  id="browse-scenes-back"
-                  aria-label="Back to current scene"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M19 12H5"></path>
-                    <path d="m12 19-7-7 7-7"></path>
-                  </svg>
-                  <span data-browse-label>Back to Current Scene</span>
-                </button>
-              </div>
-              <div
-                class="showcase-player__browse-grid showcase-gallery__grid"
-                role="list"
-                aria-label="Browse all scenes"
-              >
-                {
-                  SHOWCASE_SCENES.map((scene) => (
-                    <div class="showcase-gallery__item showcase-player__browse-item" role="listitem">
-                      <SceneCard scene={scene} isSelected={scene.id === DEFAULT_SCENE_ID} basePath={base} />
-                    </div>
-                  ))
-                }
-              </div>
-            </div>
-          </div>
-
-          <!-- Phones: shown once a scene has replaced its still picture, which looks the same -->
-          <div class="showcase-player__touch-hint" id="touch-hint" role="status"></div>
-
-          <!-- Control bar overlay (bottom of viewer) -->
-          <div class="showcase-player__bar">
-            <!-- Inline hints - tablet/desktop only -->
-            <div class="showcase-player__hints" id="control-hints">
-              {defaultControlHints}
-            </div>
-
-            <!-- Buttons - right side -->
-            <div class="showcase-player__buttons">
-              <button
-                type="button"
-                class="showcase-player__btn showcase-player__btn--browse"
-                id="browse-scenes-toggle"
-                aria-label="Browse more scenes"
-                aria-expanded="false"
-                aria-controls="browse-scenes-panel"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="3" y="4" width="7" height="7" rx="1"></rect>
-                  <rect x="14" y="4" width="7" height="7" rx="1"></rect>
-                  <rect x="14" y="13" width="7" height="7" rx="1"></rect>
-                  <rect x="3" y="13" width="7" height="7" rx="1"></rect>
-                </svg>
-                <span data-browse-label>Browse More Scenes</span>
-              </button>
-
-              <!-- Help button - mobile only -->
-              <button
-                type="button"
-                class="showcase-player__btn showcase-player__btn--help"
-                id="help-toggle"
-                aria-label="Show camera controls"
-                aria-expanded="false"
-                aria-controls="help-panel"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                </svg>
-              </button>
-
-              <!-- Fullscreen button - always visible -->
-              <button type="button" class="showcase-player__btn" id="fullscreen-toggle" aria-label="Toggle fullscreen">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  id="fullscreen-icon"
-                >
-                  <polyline points="15 3 21 3 21 9"></polyline>
-                  <polyline points="9 21 3 21 3 15"></polyline>
-                  <line x1="21" y1="3" x2="14" y2="10"></line>
-                  <line x1="3" y1="21" x2="10" y2="14"></line>
-                </svg>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  id="exit-fullscreen-icon"
-                  style="display: none;"
-                >
-                  <polyline points="4 14 10 14 10 20"></polyline>
-                  <polyline points="20 10 14 10 14 4"></polyline>
-                  <line x1="14" y1="10" x2="21" y2="3"></line>
-                  <line x1="3" y1="21" x2="10" y2="14"></line>
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <!-- Help overlay - mobile only (shown when help button clicked) -->
-          <div class="showcase-player__help" id="help-panel" aria-hidden="true">
-            <div class="showcase-player__help-content">
-              <h3 class="showcase-player__help-title">Camera Controls</h3>
-              <div class="showcase-player__help-grid" id="help-grid">
-                <div class="showcase-player__help-item">
-                  <span class="showcase-player__help-key">Left Click + Drag</span>
-                  <span class="showcase-player__help-desc">Orbit around scene</span>
-                </div>
-                <div class="showcase-player__help-item">
-                  <span class="showcase-player__help-key">Right Click + Drag</span>
-                  <span class="showcase-player__help-desc">Look around</span>
-                </div>
-                <div class="showcase-player__help-item">
-                  <span class="showcase-player__help-key">Scroll Wheel</span>
-                  <span class="showcase-player__help-desc">Zoom in/out</span>
-                </div>
-                <div class="showcase-player__help-item">
-                  <span class="showcase-player__help-key">WASD / Arrows</span>
-                  <span class="showcase-player__help-desc">Move camera</span>
-                </div>
-              </div>
-              <button type="button" class="showcase-player__help-close" id="help-close">Got it</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div class="showcase-content">
-        <!-- ====================================================================
-           Title Section
-           ==================================================================== -->
-        <section class="showcase-title">
-          <span class="kicker showcase-title__eyebrow">Interactive Scene</span>
-          <h1 id="scene-title">{defaultScene.name}</h1>
+<Layout title={title} description={description} hideFooter>
+  <div
+    id="showcase"
+    data-feed-url={feedUrl}
+    data-canonical-url={canonicalShowcaseUrl}
+    data-state="loading"
+    data-view="player"
+  >
+    <header class="visually-hidden">
+      <h1>{title}</h1>
+      <p>{description}</p>
+    </header>
+    <div class="gallery-layout">
+      <section id="player" aria-label="3D scene viewer" tabindex="-1">
+        <button type="button" id="exit-fullscreen" class="action-btn action-btn--secondary">Exit fullscreen</button>
+        <div id="screen" data-surface="dark"></div>
+        <section id="browse" aria-label="Browse all scenes" hidden>
+          <header>
+            <h2 id="browse-heading" class="section-title">All scenes</h2>
+            <button type="button" id="browse-close" class="action-btn action-btn--secondary">
+              <i class="bi bi-x-lg" aria-hidden="true"></i> Close
+            </button>
+          </header>
+          <div class="scene-grid" id="browse-grid"></div>
         </section>
-
-        <!-- ====================================================================
-           Description Box with Share Button
-           ==================================================================== -->
-        <section class="showcase-description">
-          <div class="showcase-description__header">
-            <div class="showcase-description__intro">
-              <div class="showcase-description__meta" id="scene-meta">
-                {
-                  renderSceneAttributionHtml(defaultScene.credits) && (
-                    <span
-                      class="showcase-description__attribution"
-                      set:html={`Source: ${renderSceneAttributionHtml(defaultScene.credits)}`}
-                    />
-                  )
-                }
-              </div>
-            </div>
-            <button type="button" class="showcase-description__share" id="share-btn" aria-label="Share scene">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <circle cx="18" cy="5" r="3"></circle>
-                <circle cx="6" cy="12" r="3"></circle>
-                <circle cx="18" cy="19" r="3"></circle>
-                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-              </svg>
-              <span>Share</span>
+      </section>
+      <section id="rail" aria-label="Scene information">
+        <div class="gallery-skeleton" aria-hidden="true">
+          {skeletonRows.map((row) => <span class={`skeleton-${row}`} />)}
+        </div>
+        <div class="gallery-info">
+          <div id="notice" role="status"></div>
+          <div class="scene-dateline">
+            <p class="kicker">LichtFeld Gallery</p>
+            <span id="published"></span>
+          </div>
+          <h2 id="scene-title" class="section-title section-title--display"></h2>
+          <div class="scene-tags">
+            <span class="pill pill--tag" id="credit"></span>
+            <span class="pill pill--primary" id="format"></span>
+          </div>
+          <div class="scene-actions">
+            <button class="action-btn action-btn--secondary" type="button" id="share">
+              <i class="bi bi-share" aria-hidden="true"></i> Share
+            </button>
+            <button class="action-btn action-btn--secondary" type="button" id="fullscreen" aria-pressed="false">
+              <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Fullscreen
+            </button>
+            <a
+              class="action-btn action-btn--secondary"
+              id="standalone"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open in standalone viewer"
+            >
+              Open <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+            </a>
+            <button
+              class="action-btn action-btn--secondary"
+              type="button"
+              id="browse-toggle"
+              aria-controls="browse"
+              aria-expanded="false"
+            >
+              <i class="bi bi-grid" aria-hidden="true"></i> Browse all
             </button>
           </div>
-          <div
-            class="showcase-description__text"
-            id="scene-description"
-            set:html={renderSceneDescriptionHtml(defaultScene.description)}
-          />
-        </section>
-
-        <!-- ====================================================================
-           Scene Gallery
-           ==================================================================== -->
-        {
-          SHOWCASE_SCENES.length > 1 && (
-            <section class="showcase-gallery">
-              <div class="section-head showcase-gallery__header">
-                <h2 class="section-title showcase-gallery__title">More Scenes</h2>
+          <div id="share-fallback" class="share-fallback" hidden>
+            <label class="visually-hidden" for="share-fallback-url">Scene link</label>
+            <input id="share-fallback-url" class="search-input share-fallback__input" type="text" readonly />
+            <button type="button" id="share-fallback-close" class="action-btn action-btn--secondary">Done</button>
+          </div>
+          <div id="description"></div>
+          <section id="more" class="rule-top">
+            <div class="more-header">
+              <h3>More Scenes</h3>
+              <div id="scene-stepper" class="scene-stepper" aria-label="Switch scene">
                 <button
                   type="button"
-                  class="showcase-player__btn showcase-player__btn--browse showcase-player__btn--browse-secondary"
-                  id="browse-scenes-sidebar-toggle"
-                  aria-label="Browse more scenes"
-                  aria-expanded="false"
-                  aria-controls="browse-scenes-panel"
+                  id="scene-prev"
+                  class="action-btn action-btn--secondary stepper-btn"
+                  aria-label="Previous scene"
+                  title="Previous scene (←)"
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <rect x="3" y="4" width="7" height="7" rx="1" />
-                    <rect x="14" y="4" width="7" height="7" rx="1" />
-                    <rect x="14" y="13" width="7" height="7" rx="1" />
-                    <rect x="3" y="13" width="7" height="7" rx="1" />
-                  </svg>
-                  <span data-browse-label>Browse More Scenes</span>
+                  <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                </button>
+                <span id="scene-counter" class="scene-counter"></span>
+                <button
+                  type="button"
+                  id="scene-next"
+                  class="action-btn action-btn--secondary stepper-btn"
+                  aria-label="Next scene"
+                  title="Next scene (→)"
+                >
+                  <i class="bi bi-chevron-right" aria-hidden="true"></i>
                 </button>
               </div>
-              <div class="showcase-gallery__grid" role="list" aria-label="Available scenes">
-                {SHOWCASE_SCENES.map((scene) => (
-                  <div
-                    class="showcase-gallery__item"
-                    role="listitem"
-                    data-more-scene-wrapper={scene.id}
-                    hidden={!defaultMoreSceneIds.includes(scene.id)}
-                    aria-hidden={!defaultMoreSceneIds.includes(scene.id) ? "true" : "false"}
-                  >
-                    <SceneCard scene={scene} isSelected={scene.id === DEFAULT_SCENE_ID} basePath={base} />
-                  </div>
-                ))}
-              </div>
-            </section>
-          )
-        }
-      </div>
+            </div>
+            <div class="scene-grid" id="more-grid"></div>
+          </section>
+        </div>
+      </section>
     </div>
-
-    <!-- Toast notification for share -->
-    <div class="showcase-toast" id="share-toast" aria-live="polite" aria-hidden="true">Link copied to clipboard!</div>
+    <div id="gallery-message" class="container content-frame"></div>
+    <div id="announcement" class="visually-hidden" aria-live="polite" aria-atomic="true">Loading gallery</div>
+    <div id="feedback" role="status"></div>
+    <noscript><p class="container content-frame">Enable JavaScript to explore the gallery.</p></noscript>
   </div>
 </Layout>
 
-<script type="application/json" id="showcase-scene-data" set:html={JSON.stringify(sceneDataMap)} />
-<script
-  type="application/json"
-  id="showcase-page-data"
-  set:html={JSON.stringify({ defaultSceneId: DEFAULT_SCENE_ID, moreScenesCount })}
-/>
-
 <script>
-  import { SPLAT_EVT_FIRST_FRAME, SPLAT_EVT_LOAD_START } from "@/constants/splat-events";
-  import { ANALYTICS_EVENTS, trackEvent } from "@/utils/analytics";
-
-  /** How long the touch hint stays when nobody touches the scene. */
-  const TOUCH_HINT_MS = 5000;
-
-  /**
-   * Showcase page interactivity.
-   *
-   * Manages fullscreen, help panel, share, and scene switching.
-   */
-  (() => {
-    interface ClientSceneData {
-      folder: string;
-      controlScheme: "orbit" | "fly" | "both";
-      idleAnimation: "none" | "drift-pause" | "auto-rotate";
-      name: string;
-      descriptionHtml: string;
-      attributionHtml: string;
-      assetFile?: string;
-      documentFile?: string;
-      skyboxImage?: string;
-      previewSrc: string;
-      mobilePreviewSrc: string;
-      downloadSize: string;
-    }
-
-    interface ShowcasePageData {
-      defaultSceneId: string;
-      moreScenesCount: number;
-    }
-
-    function parseJsonScript<T>(elementId: string): T | null {
-      const element = document.getElementById(elementId);
-
-      if (!(element instanceof HTMLScriptElement) || !element.textContent) {
-        return null;
-      }
-
-      return JSON.parse(element.textContent) as T;
-    }
-
-    const sceneDataMap = parseJsonScript<Record<string, ClientSceneData>>("showcase-scene-data");
-    const pageData = parseJsonScript<ShowcasePageData>("showcase-page-data");
-
-    if (!sceneDataMap || !pageData) {
-      return;
-    }
-
-    const defaultSceneId = pageData.defaultSceneId;
-    const moreScenesCount = pageData.moreScenesCount;
-    const allSceneIds = Object.keys(sceneDataMap);
-
-    // =========================================================================
-    // Element references
-    // =========================================================================
-    const playerContainer = document.getElementById("player-container");
-    const browseScenesPanel = document.getElementById("browse-scenes-panel");
-    const browseScenesToggle = document.getElementById("browse-scenes-toggle");
-    const browseScenesSidebarToggle = document.getElementById("browse-scenes-sidebar-toggle");
-    const browseScenesBack = document.getElementById("browse-scenes-back");
-    const browseLabels = document.querySelectorAll("[data-browse-label]");
-    const helpToggle = document.getElementById("help-toggle");
-    const helpClose = document.getElementById("help-close");
-    const helpPanel = document.getElementById("help-panel");
-    const fullscreenToggle = document.getElementById("fullscreen-toggle");
-    const fullscreenIcon = document.getElementById("fullscreen-icon");
-    const exitFullscreenIcon = document.getElementById("exit-fullscreen-icon");
-    const shareBtn = document.getElementById("share-btn");
-    const shareToast = document.getElementById("share-toast");
-    const sceneTitle = document.getElementById("scene-title");
-    const sceneDescription = document.getElementById("scene-description");
-    const sceneMeta = document.getElementById("scene-meta");
-    const controlHints = document.getElementById("control-hints");
-    const moreSceneWrappers = document.querySelectorAll("[data-more-scene-wrapper]");
-    const sceneCards = document.querySelectorAll<HTMLButtonElement>(".scene-card");
-
-    // Track state
-    let selectedSceneId = defaultSceneId;
-    let isHelpOpen = false;
-    let isBrowseMode = false;
-
-    // =========================================================================
-    // Help panel functions
-    // =========================================================================
-
-    function openHelp() {
-      if (!helpPanel || !helpToggle) return;
-
-      isHelpOpen = true;
-      helpPanel.classList.add("is-open");
-      helpPanel.setAttribute("aria-hidden", "false");
-      helpToggle.setAttribute("aria-expanded", "true");
-      trackEvent(ANALYTICS_EVENTS.showcaseHelpOpened, { scene: selectedSceneId });
-    }
-
-    function closeHelp() {
-      if (!helpPanel || !helpToggle) return;
-
-      isHelpOpen = false;
-      helpPanel.classList.remove("is-open");
-      helpPanel.setAttribute("aria-hidden", "true");
-      helpToggle.setAttribute("aria-expanded", "false");
-    }
-
-    // =========================================================================
-    // Fullscreen functions
-    // =========================================================================
-
-    function updateFullscreenIcon() {
-      const isFullscreen = !!document.fullscreenElement;
-
-      if (fullscreenIcon && exitFullscreenIcon) {
-        fullscreenIcon.style.display = isFullscreen ? "none" : "block";
-        exitFullscreenIcon.style.display = isFullscreen ? "block" : "none";
-      }
-
-      trackEvent(ANALYTICS_EVENTS.showcaseFullscreenToggled, {
-        scene: selectedSceneId,
-        fullscreen: isFullscreen ? "true" : "false",
-      });
-    }
-
-    function toggleFullscreen() {
-      if (!playerContainer) return;
-
-      if (document.fullscreenElement) {
-        document.exitFullscreen();
-      } else {
-        playerContainer.requestFullscreen();
-      }
-    }
-
-    // =========================================================================
-    // Share functions
-    // =========================================================================
-
-    function shareScene() {
-      const url = new URL(window.location.href);
-
-      url.searchParams.set("scene", selectedSceneId);
-      navigator.clipboard.writeText(url.toString()).then(() => {
-        trackEvent(ANALYTICS_EVENTS.showcaseShared, { scene: selectedSceneId });
-        showToast();
-      });
-    }
-
-    function showToast() {
-      if (!shareToast) return;
-
-      shareToast.classList.add("is-visible");
-      shareToast.setAttribute("aria-hidden", "false");
-      setTimeout(() => {
-        shareToast.classList.remove("is-visible");
-        shareToast.setAttribute("aria-hidden", "true");
-      }, 2000);
-    }
-
-    function setBrowseMode(nextBrowseMode) {
-      const previousBrowseMode = isBrowseMode;
-
-      isBrowseMode = nextBrowseMode;
-
-      const nextView = isBrowseMode ? "browse" : "scene";
-
-      playerContainer?.setAttribute("data-view", nextView);
-      browseScenesPanel?.setAttribute("aria-hidden", String(!isBrowseMode));
-      browseScenesToggle?.setAttribute("aria-expanded", String(isBrowseMode));
-      browseScenesSidebarToggle?.setAttribute("aria-expanded", String(isBrowseMode));
-
-      browseLabels.forEach((browseLabel) => {
-        browseLabel.textContent = isBrowseMode ? "Back to Current Scene" : "Browse More Scenes";
-      });
-
-      if (previousBrowseMode !== isBrowseMode) {
-        trackEvent(ANALYTICS_EVENTS.showcaseBrowseToggled, {
-          scene: selectedSceneId,
-          mode: nextView,
-        });
-      }
-    }
-
-    function toggleBrowseMode() {
-      setBrowseMode(!isBrowseMode);
-    }
-
-    // =========================================================================
-    // Touch hint
-    // =========================================================================
-
-    /** After a tap has loaded a scene, says how to move in it until the first touch. */
-    function initTouchHint() {
-      const splatViewer = document.querySelector("astro-splat");
-      const touchHint = document.getElementById("touch-hint");
-
-      if (!splatViewer || !touchHint) return;
-
-      let hideTimeoutId: number | undefined;
-      const hideHint = () => {
-        window.clearTimeout(hideTimeoutId);
-        touchHint.classList.remove("is-visible");
-      };
-
-      splatViewer.addEventListener(SPLAT_EVT_LOAD_START, () => {
-        hideHint();
-        splatViewer.addEventListener(
-          SPLAT_EVT_FIRST_FRAME,
-          () => {
-            touchHint.textContent = "Drag to look around, pinch to zoom";
-            touchHint.classList.add("is-visible");
-            hideTimeoutId = window.setTimeout(hideHint, TOUCH_HINT_MS);
-          },
-          { once: true },
-        );
-      });
-      playerContainer?.addEventListener("pointerdown", hideHint);
-    }
-
-    // =========================================================================
-    // Scene switching
-    // =========================================================================
-
-    function getControlHints(scheme) {
-      switch (scheme) {
-        case "orbit":
-          return "Left-drag: Orbit • Scroll: Zoom";
-        case "fly":
-          return "WASD: Move • Right-drag: Look";
-        case "both":
-        default:
-          return "Left-drag: Orbit • WASD: Move • Scroll: Zoom";
-      }
-    }
-
-    function resolveSceneIdFromUrl() {
-      const params = new URLSearchParams(window.location.search);
-      const sceneId = params.get("scene");
-
-      if (sceneId && sceneDataMap[sceneId]) {
-        return sceneId;
-      }
-
-      return defaultSceneId;
-    }
-
-    function pickMoreSceneIds(sceneIds, currentSceneId, count, random = Math.random) {
-      const remainingSceneIds = sceneIds.filter((sceneId) => sceneId !== currentSceneId);
-      const selectionCount = Math.min(Math.max(count, 0), remainingSceneIds.length);
-      const selectedSceneIds = [];
-
-      for (let selectionIndex = 0; selectionIndex < selectionCount; selectionIndex += 1) {
-        const randomIndex = Math.floor(random() * remainingSceneIds.length);
-        const [selectedSceneId] = remainingSceneIds.splice(randomIndex, 1);
-
-        if (!selectedSceneId) {
-          break;
-        }
-
-        selectedSceneIds.push(selectedSceneId);
-      }
-
-      return selectedSceneIds;
-    }
-
-    function updateMoreScenes(currentSceneId) {
-      const nextSceneIds = pickMoreSceneIds(allSceneIds, currentSceneId, moreScenesCount);
-
-      moreSceneWrappers.forEach((wrapper) => {
-        const sceneId = wrapper.getAttribute("data-more-scene-wrapper");
-
-        if (!sceneId) {
-          return;
-        }
-
-        wrapper.hidden = !nextSceneIds.includes(sceneId);
-        wrapper.setAttribute("aria-hidden", String(wrapper.hidden));
-      });
-    }
-
-    function updateSelection(newSelectedId) {
-      sceneCards.forEach((card) => {
-        const sceneId = card.dataset.sceneId;
-        const isSelected = sceneId === newSelectedId;
-
-        card.classList.toggle("scene-card--selected", isSelected);
-        card.setAttribute("aria-pressed", String(isSelected));
-      });
-    }
-
-    function loadScene(sceneId, options = { updateHistory: true }) {
-      const splatViewer = document.querySelector("astro-splat");
-
-      // Get scene data
-      const sceneData = sceneDataMap[sceneId];
-
-      if (!sceneData) return;
-
-      const { folder, controlScheme, name, descriptionHtml, attributionHtml } = sceneData;
-
-      // Update the UI
-      if (sceneTitle) {
-        sceneTitle.textContent = name;
-      }
-
-      if (sceneDescription) {
-        sceneDescription.innerHTML = descriptionHtml;
-      }
-
-      if (sceneMeta) {
-        sceneMeta.innerHTML = attributionHtml
-          ? `<span class="showcase-description__attribution">Source: ${attributionHtml}</span>`
-          : "";
-      }
-
-      if (controlHints) {
-        controlHints.textContent = getControlHints(controlScheme);
-      }
-
-      updateMoreScenes(sceneId);
-      setBrowseMode(false);
-
-      if (splatViewer) {
-        const event = new CustomEvent("splatviewer:load-scene", {
-          detail: {
-            scene: folder,
-            controlScheme: controlScheme,
-            assetFile: sceneData.assetFile,
-            documentFile: sceneData.documentFile,
-            skyboxImage: sceneData.skyboxImage,
-            previewSrc: sceneData.previewSrc,
-            mobilePreviewSrc: sceneData.mobilePreviewSrc,
-            downloadSize: sceneData.downloadSize,
-          },
-          bubbles: true,
-        });
-
-        splatViewer.dispatchEvent(event);
-      }
-
-      // Update browser URL without reload
-      if (options.updateHistory) {
-        const url = new URL(window.location.href);
-
-        url.searchParams.set("scene", sceneId);
-        window.history.replaceState({}, "", url.toString());
-      }
-    }
-
-    // =========================================================================
-    // Event listeners
-    // =========================================================================
-
-    // Help toggle
-    helpToggle?.addEventListener("click", () => {
-      if (isHelpOpen) {
-        closeHelp();
-      } else {
-        openHelp();
-      }
-    });
-
-    helpClose?.addEventListener("click", closeHelp);
-
-    // Click outside help panel to close
-    helpPanel?.addEventListener("click", (e) => {
-      if (e.target === helpPanel) {
-        closeHelp();
-      }
-    });
-
-    // Fullscreen toggle
-    fullscreenToggle?.addEventListener("click", toggleFullscreen);
-    document.addEventListener("fullscreenchange", updateFullscreenIcon);
-
-    // Share button
-    shareBtn?.addEventListener("click", shareScene);
-    browseScenesToggle?.addEventListener("click", toggleBrowseMode);
-    browseScenesSidebarToggle?.addEventListener("click", toggleBrowseMode);
-    browseScenesBack?.addEventListener("click", () => setBrowseMode(false));
-
-    // Scene card clicks
-    sceneCards.forEach((card) => {
-      card.addEventListener("click", () => {
-        const sceneId = card.dataset.sceneId;
-
-        if (!sceneId) return;
-
-        if (sceneId === selectedSceneId) {
-          setBrowseMode(false);
-          return;
-        }
-
-        trackEvent(ANALYTICS_EVENTS.showcaseSceneSelected, {
-          scene: sceneId,
-          previousScene: selectedSceneId,
-        });
-
-        selectedSceneId = sceneId;
-        updateSelection(sceneId);
-        loadScene(sceneId);
-      });
-    });
-
-    // Keyboard handling
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && isHelpOpen) {
-        closeHelp();
-        return;
-      }
-
-      if (e.key === "Escape" && isBrowseMode) {
-        setBrowseMode(false);
-      }
-    });
-
-    function loadInitialViewerScene() {
-      if (selectedSceneId !== defaultSceneId) {
-        loadScene(selectedSceneId, { updateHistory: false });
-      }
-    }
-
-    initTouchHint();
-
-    // Resolve the requested scene immediately so the default scene copy does not flash.
-    selectedSceneId = resolveSceneIdFromUrl();
-    updateSelection(selectedSceneId);
-    updateMoreScenes(selectedSceneId);
-    setBrowseMode(false);
-
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", loadInitialViewerScene, { once: true });
-    } else {
-      loadInitialViewerScene();
-    }
-  })();
+  import { initShowcase } from "@/script/showcase/controller";
+  const root = document.querySelector<HTMLElement>("#showcase");
+  if (root) void initShowcase(root);
 </script>
 
-<style>
-  .showcase-page {
-    width: 100%;
+<style is:global>
+  #showcase {
+    --stage-bg: #0a0c10;
+    --rail-padding: clamp(1.35rem, 2.2vw, 2.5rem);
     background: var(--page-bg);
+    overflow-wrap: anywhere;
   }
 
-  .showcase-layout {
-    width: 100%;
+  #showcase [hidden],
+  #showcase .gallery-skeleton,
+  #showcase[data-state="loading"] .gallery-info,
+  #showcase:is([data-state="empty"], [data-state="error"]) .gallery-layout,
+  #showcase #gallery-message:empty,
+  #showcase .pill:empty {
+    display: none;
   }
 
-  .showcase-content {
-    max-width: var(--content-frame-max);
-    margin: 0 auto;
-    padding: 1rem;
-  }
-
-  @media (min-width: 768px) {
-    .showcase-content {
-      padding: 1.5rem 2rem 2rem;
-    }
-  }
-
-  @media (min-width: 1200px) {
-    .showcase-page {
-      height: calc(100dvh - var(--nav-height));
-      overflow: hidden;
-    }
-
-    .showcase-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) clamp(21rem, 26vw, 28rem);
-      height: 100%;
-      gap: 1.5rem;
-      align-items: stretch;
-    }
-
-    .showcase-player {
-      height: 100%;
-    }
-
-    .showcase-content {
-      max-width: none;
-      margin: 0;
-      height: 100%;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scrollbar-gutter: stable;
-      padding: 1rem 1rem 1.25rem 0;
-    }
-
-    .showcase-title {
-      margin-bottom: 0.5rem;
-      padding-bottom: 0.55rem;
-    }
-
-    .showcase-title h1 {
-      font-size: 1.2rem;
-      line-height: 1.2;
-    }
-
-    .showcase-description {
-      margin-bottom: 0.85rem;
-      padding: 0;
-    }
-
-    .showcase-description__header {
-      gap: 0.75rem;
-      margin-bottom: 0.4rem;
-    }
-
-    .showcase-description__share {
-      gap: 0.3rem;
-      padding: 0.4rem 0.65rem;
-      border-radius: 0.75rem;
-      font-size: 0.75rem;
-    }
-
-    .showcase-description__text {
-      font-size: 0.875rem;
-      line-height: 1.5;
-    }
-
-    .showcase-gallery {
-      margin-bottom: 0;
-      padding: 0;
-      border-radius: 0;
-    }
-
-    .showcase-gallery__title {
-      margin-bottom: 0.75rem;
-      font-size: 0.95rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-
-    .showcase-gallery__grid {
-      gap: 0.85rem;
-    }
-
-    .showcase-gallery__item :global(.scene-card__image-container) {
-      aspect-ratio: 2 / 1;
-    }
-
-    .showcase-gallery__item :global(.scene-card__selected-indicator) {
-      top: 0.4rem;
-      right: 0.4rem;
-      width: 1.65rem;
-      height: 1.65rem;
-    }
-
-    .showcase-gallery__item :global(.scene-card__body) {
-      padding: 0.8rem 0.85rem 0.9rem;
-    }
-
-    .showcase-gallery__item :global(.scene-card__title) {
-      margin-bottom: 0.35rem;
-      font-size: 0.95rem;
-      line-height: 1.25;
-    }
-
-    .showcase-gallery__item :global(.scene-card__description) {
-      display: -webkit-box;
-      overflow: hidden;
-      font-size: 0.8rem;
-      line-height: 1.4;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 3;
-    }
-
-    .showcase-gallery__item :global(.scene-card__attribution) {
-      margin-top: 0.5rem;
-      font-size: 0.7rem;
-    }
-  }
-
-  /* ============================================================================
-   * Viewer Section
-   * ============================================================================ */
-
-  .showcase-player {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .showcase-player__container {
-    position: relative;
-    width: 100%;
-    height: 80svh; /* clamp(18rem, min(70vw), 52rem);*/
-    background: #0a0a0f;
-    border-radius: 0;
-    overflow: hidden;
-  }
-
-  .showcase-player__native-viewer {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-
-  .showcase-player__browse {
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(180deg, rgba(7, 11, 20, 0.94), rgba(7, 11, 20, 0.98)),
-      radial-gradient(circle at top, rgba(20, 87, 255, 0.18), transparent 42%);
-    color: #fff;
-  }
-
-  .showcase-player__browse-scroll {
-    height: 100%;
-    overflow-y: auto;
-    padding: 1.25rem 1.25rem 5.5rem;
-  }
-
-  .showcase-player__browse-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-
-  .showcase-player__browse-title {
-    margin: 0;
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: rgba(255, 255, 255, 0.96);
-  }
-
-  .showcase-player__browse-grid {
+  .gallery-layout {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    gap: 1rem;
-    align-content: start;
+    grid-template-columns: minmax(0, 1fr) clamp(25rem, 33vw, 34rem);
+    grid-template-rows: minmax(0, 1fr);
+    height: calc(100dvh - var(--nav-height));
   }
 
-  .showcase-player__browse-item :global(.scene-card) {
-    min-height: 100%;
+  #showcase #player {
+    position: relative;
+    background: var(--stage-bg);
+    isolation: isolate;
+    scroll-margin-top: var(--nav-height);
   }
 
-  .showcase-player__container :global(astro-splat) {
+  #showcase #player:fullscreen {
     width: 100%;
     height: 100%;
+    aspect-ratio: auto;
   }
-
-  @media (min-width: 1200px) {
-    .showcase-player__container {
-      height: 100%;
-    }
-  }
-
-  /* Fullscreen styles */
-  .showcase-player__container:fullscreen {
-    border-radius: 0;
-  }
-
-  .showcase-player__container:fullscreen :global(astro-splat) {
-    width: 100vw;
-    height: 100vh;
-  }
-
-  .showcase-player__browse[aria-hidden="true"] {
-    display: none;
-  }
-
-  .showcase-player__container[data-view="browse"] .showcase-player__native-viewer {
-    display: none;
-  }
-
-  .showcase-player__container[data-view="browse"] .showcase-player__browse {
-    display: block;
-  }
-
-  .showcase-player__touch-hint {
-    position: absolute;
-    left: 50%;
-    bottom: 5.25rem;
-    transform: translateX(-50%);
-    padding: 0.55rem 0.9rem;
-    border-radius: var(--rounded-lg);
-    background: rgba(20, 23, 28, 0.72);
-    color: #fff;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--transition-fast);
-  }
-
-  .showcase-player__touch-hint.is-visible {
-    opacity: 1;
-  }
-
-  .showcase-player__container[data-view="browse"] .showcase-player__touch-hint {
-    display: none;
-  }
-
-  /* ============================================================================
-   * Control Bar (bottom of viewer)
-   * ============================================================================ */
-
-  .showcase-player__bar {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 1rem 1.25rem;
-    background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
-    pointer-events: none;
-  }
-
-  .showcase-player__bar > * {
-    pointer-events: auto;
-  }
-
-  /* On phones a scene waits behind its picture, so the buttons stay above that
-     overlay: another scene can be picked without loading this one first. */
-  .showcase-player__native-viewer:has(astro-splat[data-load-state]) ~ .showcase-player__bar {
-    z-index: 2;
-  }
-
-  /* Inline hints - tablet/desktop only */
-  .showcase-player__hints {
-    display: none;
-    color: rgba(255, 255, 255, 0.9);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-  }
-
-  @media (min-width: 768px) {
-    .showcase-player__hints {
-      display: block;
-    }
-  }
-
-  /* Buttons container */
-  .showcase-player__buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-left: auto;
-  }
-
-  /* Control buttons */
-  .showcase-player__btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    padding: 0;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: var(--rounded-lg);
-    color: #fff;
-    cursor: pointer;
-    transition:
-      background-color var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .showcase-player__btn:hover {
-    background: rgba(0, 0, 0, 0.7);
-    border-color: rgba(255, 255, 255, 0.3);
-  }
-
-  .showcase-player__btn:focus-visible {
-    outline: none;
-    /* Dark viewer chrome: --focus-shadow (0.18 alpha) is invisible here, use a stronger ring. */
-    box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.45);
-  }
-
-  .showcase-player__btn--browse {
-    width: auto;
-    padding: 0 0.85rem;
-    gap: 0.45rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-  }
-
-  .showcase-player__btn--browse span {
-    white-space: nowrap;
-  }
-
-  .showcase-player__btn--browse-secondary {
-    flex-shrink: 0;
-  }
-
-  /* Help button - mobile only */
-  .showcase-player__btn--help {
-    display: flex;
-  }
-
-  @media (min-width: 768px) {
-    .showcase-player__btn--help {
-      display: none;
-    }
-  }
-
-  /* ============================================================================
-   * Help Overlay (mobile only)
-   * ============================================================================ */
-
-  .showcase-player__help {
+  #showcase #screen,
+  .scene-frame,
+  .scene-veil,
+  .scene-poster,
+  .scene-image,
+  #showcase #browse {
     position: absolute;
     inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.85);
-    backdrop-filter: blur(4px);
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity var(--transition-fast),
-      visibility var(--transition-fast);
-    z-index: 20;
-  }
-
-  .showcase-player__help.is-open {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  .showcase-player__help-content {
-    max-width: 320px;
-    padding: 1.5rem;
-    background: rgba(20, 20, 25, 0.95);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: var(--card-radius);
-  }
-
-  .showcase-player__help-title {
-    margin: 0 0 1rem;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #fff;
-  }
-
-  .showcase-player__help-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
-  .showcase-player__help-item {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  }
-
-  .showcase-player__help-item:last-child {
-    border-bottom: none;
-  }
-
-  .showcase-player__help-key {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: rgba(255, 255, 255, 0.9);
-  }
-
-  .showcase-player__help-desc {
-    font-size: 0.8125rem;
-    color: rgba(255, 255, 255, 0.5);
-  }
-
-  .showcase-player__help-close {
     width: 100%;
-    min-height: 2.75rem;
-    margin-top: 1rem;
-    padding: 0.75rem 1rem;
-    background: var(--color-primary);
-    border: none;
-    border-radius: var(--rounded-lg);
-    color: #fff;
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.15s ease;
-  }
-
-  .showcase-player__help-close:hover {
-    background: var(--color-primary-link-hover);
-  }
-
-  /* ============================================================================
-   * Title Section
-   * ============================================================================ */
-
-  .showcase-title {
-    margin-bottom: 0.7rem;
-    padding: 0 0 0.65rem;
-    border-bottom: 1px solid var(--color-border-subtle);
-  }
-
-  /* Shared .kicker owns type/color; this compact sidebar layout only tightens spacing. */
-  .showcase-title__eyebrow {
-    margin-bottom: 0.45rem;
-  }
-
-  .showcase-title h1 {
-    margin: 0;
-    font-size: 1.2rem;
-    font-weight: 700;
-    color: var(--color-heading);
-    line-height: 1.15;
-  }
-
-  @media (min-width: 768px) {
-    .showcase-title h1 {
-      font-size: 1.45rem;
-    }
-  }
-
-  /* ============================================================================
-   * Description Section
-   * ============================================================================ */
-
-  .showcase-description {
-    padding: 0;
-    margin-bottom: 1rem;
-  }
-
-  .showcase-description__header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.8rem;
-    margin-bottom: 0.55rem;
-  }
-
-  .showcase-description__intro {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .showcase-description__meta {
-    min-width: 0;
-  }
-
-  :global(.showcase-description__attribution) {
-    font-size: 0.8rem;
-    line-height: 1.35;
-    letter-spacing: 0.02em;
-    color: var(--color-muted);
-  }
-
-  @media (min-width: 1200px) {
-    :global(.showcase-description__attribution) {
-      font-size: 0.78rem;
-    }
-  }
-
-  :global(.showcase-description__attribution a) {
-    color: inherit;
-    text-decoration-thickness: 0.04em;
-    text-decoration-color: rgba(var(--ink-rgb), 0.22);
-    text-underline-offset: 0.1em;
-    transition:
-      color 0.15s ease,
-      text-decoration-color 0.15s ease;
-  }
-
-  :global(.showcase-description__attribution a:hover) {
-    color: var(--color-body);
-    text-decoration-color: rgba(var(--ink-rgb), 0.35);
-  }
-
-  .showcase-description__share {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 0.45rem 0.65rem;
-    background: var(--card-bg);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--rounded-xl);
-    color: var(--color-text);
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: border-color 0.15s ease;
-    flex-shrink: 0;
-  }
-
-  .showcase-description__share:hover {
-    border-color: var(--color-border-hover);
-  }
-
-  .showcase-description__share:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-shadow);
-  }
-
-  .showcase-description__text {
-    margin: 0;
-    font-size: 0.875rem;
-    color: var(--color-text);
-    line-height: 1.55;
-  }
-
-  /* ============================================================================
-   * Scene Gallery
-   * ============================================================================ */
-
-  .showcase-gallery {
-    margin-bottom: 1.5rem;
-    padding: 0;
-    background: transparent;
+    height: 100%;
     border: 0;
   }
 
-  /* Shared .section-head/.section-title own structure/color; the sidebar list
-     header only tweaks alignment, spacing, and its compact type scale. */
-  .showcase-gallery__header {
+  #showcase #exit-fullscreen {
+    display: none;
+  }
+  #showcase #player:fullscreen #exit-fullscreen {
+    display: flex;
+    margin-left: auto;
+    color: var(--color-text-light);
+    border: 0;
+  }
+  #showcase #player:fullscreen :is(#screen, #browse) {
+    top: 2.75rem;
+    height: calc(100% - 2.75rem);
+  }
+  .scene-image {
+    object-fit: cover;
+  }
+  .scene-poster {
+    display: grid;
+    place-items: center;
+    background: var(--stage-bg);
+    color: var(--color-text-light);
+  }
+  .poster-fallback {
+    padding: 1rem;
+    max-width: 100%;
+    font-weight: 600;
+    text-align: center;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .scene-veil {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: end;
+    transition:
+      opacity 0.38s ease,
+      visibility 0.38s;
+  }
+  #screen[data-phase="ready"] .scene-veil {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .scene-prompt {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
+    gap: 0.6rem;
+    padding: clamp(1rem, 3vw, 2rem);
+    color: var(--color-text-light);
+  }
+  #screen:is([data-phase="poster"], [data-phase="failed"]) .scene-prompt {
+    padding-top: 3rem;
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.75) 72%, rgb(0 0 0 / 0.9));
+  }
+  #screen[data-phase="failed"] .scene-prompt {
+    max-height: 100%;
+    overflow: auto;
+    background: var(--glass-bg-strong);
+  }
+  .scene-failure {
+    width: 100%;
+    text-align: center;
+    margin: 0;
+  }
+  .scene-prompt .action-btn {
+    min-height: 3rem;
+  }
+  #screen[data-phase="poster"] button {
+    padding-inline: 1.65rem;
+  }
+  .scene-loading,
+  #showcase #feedback:not(:empty) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.7rem 1rem;
+    font-weight: 600;
+    font-size: 0.88rem;
+    background: var(--glass-bg-strong);
+    border: 1px solid var(--card-border);
+    backdrop-filter: var(--glass-blur);
+    border-radius: var(--radius-pill);
+  }
+  .scene-loading::before {
+    content: "";
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    border: 2px solid var(--card-border);
+    border-top-color: currentColor;
+    animation: gallery-spin 1s linear infinite;
+  }
+  @keyframes gallery-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  #showcase #feedback {
+    position: fixed;
+    top: calc(var(--nav-height) + 1rem);
+    right: var(--page-gutter);
+    z-index: 70;
+    color: var(--color-heading);
+    pointer-events: none;
+  }
+
+  #showcase #rail {
+    min-width: 0;
+    overflow-y: auto;
+    padding: var(--rail-padding);
+    border-left: 1px solid var(--color-border-subtle);
+    scrollbar-width: thin;
+  }
+  .scene-dateline,
+  #showcase #browse header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+  }
+  .scene-dateline .kicker {
+    margin: 0;
+  }
+  #showcase #scene-title {
+    font-weight: 600;
+  }
+  .scene-tags,
+  .scene-actions,
+  .gallery-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .scene-tags:not(:has(.pill:not(:empty))) {
+    display: none;
+  }
+  .scene-tags {
+    margin-top: 1rem;
+  }
+  .scene-tags .pill {
+    white-space: normal;
+    max-width: 100%;
+    text-transform: none;
+  }
+  .scene-actions {
+    margin-top: 1.35rem;
+    gap: 0.4rem;
+  }
+  .scene-actions .action-btn {
+    padding: 0.5rem 0.55rem;
+    font-size: 0.82rem;
+    min-height: 2.4rem;
+    gap: 0.4rem;
+    border-color: var(--card-border);
+    background: var(--card-bg);
+  }
+  .scene-actions .action-btn:is(:hover, [aria-expanded="true"]) {
+    border-color: var(--color-border-hover);
+    color: var(--color-primary-link);
+  }
+  .share-fallback {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.75rem;
+  }
+  .share-fallback__input {
+    min-height: 2.4rem;
+    padding: 0.4rem 0.65rem;
+    font-size: 0.8rem;
+  }
+  .share-fallback .action-btn {
+    min-height: 2.4rem;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+  #showcase #description:not(:empty) {
+    margin-top: 1.35rem;
+  }
+  .scene-paragraph {
+    line-height: 1.62;
+    white-space: pre-line;
+    margin: 0;
+  }
+  .scene-paragraph + .scene-paragraph {
+    margin-top: 0.85rem;
+  }
+  .scene-notice {
+    padding: 0.65rem 1rem;
+    border-left: 2px solid var(--color-kicker);
+    background: var(--card-bg);
+    color: var(--color-body);
+    font-size: 0.92rem;
+  }
+  #showcase #more {
+    margin-top: 1.65rem;
+    padding-top: 1.5rem;
+  }
+  .more-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 0.75rem;
     margin-bottom: 1rem;
   }
-
-  .showcase-gallery__title {
-    font-size: 1.125rem;
+  #showcase #more h3 {
+    margin: 0;
     font-weight: 600;
+    font-size: 1.2rem;
   }
-
-  .showcase-gallery__grid {
+  .scene-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .scene-counter {
+    min-width: 3rem;
+    text-align: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-muted);
+  }
+  .stepper-btn {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0;
+    border-color: var(--card-border);
+    background: var(--card-bg);
+    font-size: 0.85rem;
+  }
+  .stepper-btn:hover {
+    border-color: var(--color-border-hover);
+    color: var(--color-primary-link);
+  }
+  #showcase #browse {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--page-bg);
+    padding: 0 var(--rail-padding) var(--rail-padding);
+  }
+  #showcase #browse header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 1rem;
+    background: var(--page-bg);
+    border-bottom: 1px solid var(--card-border);
+  }
+  .scene-grid {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.45rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--card-gap);
   }
-
-  @media (min-width: 576px) {
-    .showcase-gallery__grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  @media (min-width: 768px) {
-    .showcase-gallery__grid {
-      grid-template-columns: repeat(3, 1fr);
-    }
-  }
-
-  @media (min-width: 1200px) {
-    .showcase-gallery__grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (min-width: 1200px) {
-    .showcase-player__browse-grid {
-      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-    }
-
-    .showcase-player__browse-item :global(.scene-card__image-container) {
-      aspect-ratio: 16 / 9;
-    }
-
-    .showcase-player__browse-item :global(.scene-card__body) {
-      padding: 0.7rem 0.8rem 0.8rem;
-    }
-
-    .showcase-player__browse-item :global(.scene-card__title) {
-      margin-bottom: 0.3rem;
-      font-size: 0.9rem;
-    }
-
-    .showcase-player__browse-item :global(.scene-card__description) {
-      -webkit-line-clamp: 2;
-    }
-
-    .showcase-player__browse-item :global(.scene-card__attribution) {
-      margin-top: 0.45rem;
-      font-size: 0.68rem;
-    }
-  }
-
-  .showcase-gallery__item {
+  .scene-card {
     display: flex;
+    flex-direction: column;
+    text-align: left;
+    min-width: 0;
+    padding: 0;
+    border-radius: var(--card-radius);
+    overflow: hidden;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    color: var(--color-body);
+    transition: border-color var(--transition-fast);
+    scroll-margin-top: 5.5rem;
+  }
+  .scene-card:hover {
+    border-color: var(--color-border-hover);
+  }
+  .scene-card[aria-pressed="true"],
+  .scene-card:focus-visible {
+    border-color: var(--color-primary-link);
+    box-shadow: var(--focus-shadow);
+  }
+  .scene-cover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+  }
+  .scene-badge {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    background: var(--card-bg);
+    color: var(--color-primary-link);
+  }
+  .scene-copy {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.95rem var(--card-padding-compact);
+    width: 100%;
+  }
+  .scene-name {
+    color: var(--color-heading);
+    font-size: 1.06rem;
+    line-height: 1.25;
+  }
+  .scene-excerpt,
+  .scene-byline {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.9rem;
+  }
+  .scene-byline {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+    -webkit-line-clamp: 1;
   }
 
-  @media (max-width: 1199.98px) {
-    .showcase-gallery {
+  #showcase #gallery-message {
+    display: grid;
+    min-height: calc(100svh - var(--nav-height));
+    place-items: center;
+    padding-block: var(--section-space);
+  }
+  .gallery-status {
+    display: grid;
+    gap: 1rem;
+    justify-items: center;
+    text-align: center;
+    background: var(--card-bg);
+    border-radius: var(--card-radius);
+    border: 1px solid var(--card-border);
+    padding: var(--section-space) var(--card-padding);
+    width: min(100%, 44rem);
+  }
+  .gallery-status .kicker {
+    margin: 0;
+  }
+  .gallery-status .section-copy {
+    max-width: 36ch;
+  }
+  .gallery-mark,
+  .gallery-mark::after {
+    display: block;
+    width: 3.4rem;
+    aspect-ratio: 16/10;
+    border: 1px solid var(--color-kicker-line);
+    border-radius: var(--rounded-md);
+  }
+  .gallery-mark {
+    margin-bottom: 0.75rem;
+    transform: rotate(-10deg);
+  }
+  .gallery-mark::after {
+    content: "";
+    transform: translate(0.45rem, 0.35rem) rotate(18deg);
+  }
+  .gallery-links {
+    margin-top: 0.75rem;
+    justify-content: center;
+  }
+  #showcase[data-state="loading"] .gallery-skeleton {
+    display: grid;
+    gap: 1rem;
+  }
+  .gallery-skeleton span,
+  #showcase[data-state="loading"] #screen {
+    background-image: linear-gradient(105deg, transparent 35%, rgba(var(--ink-rgb), 0.07), transparent 65%);
+    background-size: 250% 100%;
+    animation: gallery-shimmer 2s ease-in-out infinite;
+  }
+  .gallery-skeleton span {
+    height: 1rem;
+    background-color: var(--color-border-subtle);
+    border-radius: var(--rounded-md);
+  }
+  .gallery-skeleton .skeleton-kicker {
+    width: 35%;
+  }
+  .gallery-skeleton .skeleton-title {
+    height: 2.8rem;
+    width: 85%;
+  }
+  .gallery-skeleton .skeleton-credit {
+    height: 1.8rem;
+    width: 65%;
+  }
+  .gallery-skeleton .skeleton-actions {
+    height: 2.75rem;
+    margin-block: 0.5rem;
+  }
+  .gallery-skeleton .skeleton-short {
+    width: 55%;
+  }
+  .gallery-skeleton .skeleton-card {
+    height: auto;
+    aspect-ratio: 16/9;
+    margin-top: 1.75rem;
+  }
+  @keyframes gallery-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #showcase * {
+      animation: none;
+      transition: none;
+    }
+    .scene-loading::before {
+      animation: none;
+    }
+  }
+  @media (min-width: 992px) and (max-width: 1199.98px) {
+    .scene-actions .bi {
       display: none;
     }
-
-    .showcase-gallery__item :global(.scene-card__description) {
-      display: -webkit-box;
+  }
+  @media (max-width: 991.98px) {
+    :root.showcase-browse-open {
       overflow: hidden;
-      text-overflow: ellipsis;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+    }
+    #showcase {
+      --rail-padding: var(--page-gutter);
+    }
+    .gallery-layout {
+      display: block;
+      height: auto;
+    }
+    #showcase #player {
+      width: 100%;
+      aspect-ratio: 16/10;
+    }
+    #showcase[data-view="browse"] #player {
+      z-index: 60;
+    }
+    #showcase #browse {
+      position: fixed;
+      inset: var(--nav-height) 0 0 0;
+      height: auto;
+      z-index: 60;
+      padding: 0 var(--page-gutter) var(--section-space);
+    }
+    #showcase #rail {
+      overflow: visible;
+      border-left: 0;
+      padding-block: 1.5rem var(--section-space);
+    }
+    .stepper-btn {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+    .scene-actions .action-btn {
+      min-height: 2.75rem;
+      flex: 1 0 auto;
+    }
+    .scene-grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     }
   }
-
-  /* ============================================================================
-   * Toast Notification
-   * ============================================================================ */
-
-  .showcase-toast {
-    position: fixed;
-    bottom: 2rem;
-    left: 50%;
-    transform: translateX(-50%) translateY(1rem);
-    padding: 0.75rem 1.5rem;
-    background: var(--color-text);
-    color: #fff;
-    font-size: 0.875rem;
-    font-weight: 500;
-    border-radius: var(--rounded-lg);
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity var(--transition-fast),
-      visibility var(--transition-fast),
-      transform var(--transition-fast);
-    z-index: 100;
+  @media (max-width: 991.98px) and (orientation: landscape) {
+    #showcase #player {
+      height: clamp(14rem, calc(100svh - var(--nav-height) - 2rem), 26rem);
+      aspect-ratio: auto;
+    }
   }
-
-  .showcase-toast.is-visible {
-    opacity: 1;
-    visibility: visible;
-    transform: translateX(-50%) translateY(0);
-  }
-
-  /* ============================================================================
-   * Responsive Adjustments
-   * ============================================================================ */
-
   @media (max-width: 575.98px) {
-    .showcase-content {
-      padding: 0.5rem;
+    .scene-actions .action-btn {
+      flex-basis: 40%;
     }
-
-    .showcase-title,
-    .showcase-description,
-    .showcase-gallery {
-      padding-left: 0.5rem;
-      padding-right: 0.5rem;
+    #showcase #browse header {
+      padding-block: 0.5rem;
     }
-
-    .showcase-description {
-      margin-left: 0;
-      margin-right: 0;
+    #screen[data-phase="failed"] .scene-prompt {
+      padding: 0.75rem;
+    }
+    .scene-prompt .action-btn--secondary {
+      font-size: 0.85rem;
     }
   }
 </style>

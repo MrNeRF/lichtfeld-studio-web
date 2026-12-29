@@ -38,12 +38,15 @@ describe("analytics integration", () => {
   });
 
   it("tracks showcase actions that pageviews cannot explain", () => {
-    expect(showcasePageSource).toContain('import { ANALYTICS_EVENTS, trackEvent } from "@/utils/analytics";');
-    expect(showcasePageSource).toContain("trackEvent(ANALYTICS_EVENTS.showcaseSceneSelected");
-    expect(showcasePageSource).toContain("trackEvent(ANALYTICS_EVENTS.showcaseShared");
-    expect(showcasePageSource).toContain("trackEvent(ANALYTICS_EVENTS.showcaseFullscreenToggled");
-    expect(showcasePageSource).toContain("trackEvent(ANALYTICS_EVENTS.showcaseBrowseToggled");
-    expect(showcasePageSource).toContain("trackEvent(ANALYTICS_EVENTS.showcaseHelpOpened");
+    expect(showcasePageSource).toContain("@/script/showcase/controller");
+    const controller = readFileSync(resolve(process.cwd(), "src/script/showcase/controller.ts"), "utf8");
+    expect(controller).toContain('import { ANALYTICS_EVENTS, trackEvent } from "@/utils/analytics";');
+    for (const event of [
+      "showcaseSceneSelected", "showcaseShared", "showcaseFullscreenToggled",
+      "showcaseBrowseToggled", "viewerFirstFrame", "viewerError",
+    ]) {
+      expect(controller).toContain(`trackEvent(ANALYTICS_EVENTS.${event}`);
+    }
   });
 
   it("tracks outbound ecosystem links without duplicating link constants", () => {

@@ -1,74 +1,52 @@
-import { readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
-
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { SHOWCASE_SCENES } from "@/constants/scenes";
-
-const showcasePageSource = readFileSync(resolve(process.cwd(), "src/pages/showcase.astro"), "utf8");
+const source = (path: string) => readFileSync(path, "utf8");
+const page = source("src/pages/showcase.astro");
+const scripts = ["controller", "render", "feed", "bridge"]
+  .map((name) => source(`src/script/showcase/${name}.ts`))
+  .join("\n");
 
 describe("live showcase page", () => {
-  it("renders a browse button in the player bar and a dedicated browse grid panel", () => {
-    expect(showcasePageSource).toContain('id="browse-scenes-toggle"');
-    expect(showcasePageSource).toContain('id="browse-scenes-sidebar-toggle"');
-    expect(showcasePageSource).toContain('id="browse-scenes-back"');
-    expect(showcasePageSource).toContain('class="showcase-player__btn showcase-player__btn--browse"');
-    expect(showcasePageSource).toContain('id="browse-scenes-panel"');
-    expect(showcasePageSource).toContain("Back to Current Scene");
-    expect(showcasePageSource).toContain('class="showcase-player__browse-grid showcase-gallery__grid"');
-    expect(showcasePageSource).toContain('aria-label="Browse all scenes"');
-  });
-
-  it("renders a separate more-scenes selection that can be randomized client-side", () => {
-    expect(showcasePageSource).toContain('data-more-scene-wrapper={scene.id}');
-    expect(showcasePageSource).toContain("const moreSceneWrappers = document.querySelectorAll(\"[data-more-scene-wrapper]\");");
-    expect(showcasePageSource).toContain("function pickMoreSceneIds(");
-    expect(showcasePageSource).not.toContain('import { selectRandomOtherSceneIds }');
-    expect(showcasePageSource).toContain("wrapper.hidden = !nextSceneIds.includes(sceneId);");
-  });
-
-  it("toggles the viewer into browse mode and closes browse mode after a scene is picked", () => {
-    expect(showcasePageSource).toContain('playerContainer?.setAttribute("data-view", nextView);');
-    expect(showcasePageSource).toContain('browseScenesToggle?.addEventListener("click", toggleBrowseMode);');
-    expect(showcasePageSource).toContain('browseScenesSidebarToggle?.addEventListener("click", toggleBrowseMode);');
-    expect(showcasePageSource).toContain('browseScenesBack?.addEventListener("click", () => setBrowseMode(false));');
-    expect(showcasePageSource).toContain("setBrowseMode(false);");
-    expect(showcasePageSource).toContain('browseLabel.textContent = isBrowseMode ? "Back to Current Scene" : "Browse More Scenes";');
-    expect(showcasePageSource).toContain('.showcase-player__browse[aria-hidden="true"] {');
-    expect(showcasePageSource).toContain("display: none;");
-    expect(showcasePageSource).toContain('.showcase-player__container[data-view="browse"] .showcase-player__native-viewer {');
-    expect(showcasePageSource).toContain('.showcase-player__container[data-view="browse"] .showcase-player__browse {');
-    expect(showcasePageSource).toContain("display: block;");
-  });
-
-  it("keeps the desktop browse gallery as a compact grid instead of a single-column list", () => {
-    expect(showcasePageSource).toContain(".showcase-player__browse-grid {");
-    expect(showcasePageSource).toContain("display: grid;");
-    expect(showcasePageSource).toContain("grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));");
-    expect(showcasePageSource).toContain("@media (min-width: 1200px) {\n    .showcase-player__browse-grid {");
-    expect(showcasePageSource).toContain("grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));");
-  });
-
-  it("adds a sidebar browse button and hides the more-scenes section on mobile and tablet", () => {
-    expect(showcasePageSource).toContain('class="section-head showcase-gallery__header"');
-    expect(showcasePageSource).toContain('class="showcase-player__btn showcase-player__btn--browse showcase-player__btn--browse-secondary"');
-    expect(showcasePageSource).toMatch(/@media \(max-width: 1199\.98px\) \{\s+\.showcase-gallery \{\s+display: none;/);
-  });
-
-  it("shows phones a still picture of every scene and loads the 3D scene only on a tap", () => {
-    expect(showcasePageSource).toContain("loadOnTapOnMobile={true}");
-    expect(showcasePageSource).toContain("mobilePreviewSrc: sceneData.mobilePreviewSrc,");
-    expect(showcasePageSource).toContain("downloadSize: sceneData.downloadSize,");
-
-    // Another scene can be picked before this one has loaded.
-    expect(showcasePageSource).toMatch(
-      /:has\(astro-splat\[data-load-state\]\) ~ \.showcase-player__bar \{\s+z-index: 2;/,
+  it("hands the configured feed to the client and contains no legacy gallery", () => {
+    expect(page).toContain("import.meta.env.PUBLIC_PORTAL_SHOWCASE_URL || import.meta.env.PUBLIC_PORTAL_BASE_URL");
+    expect(page).toContain("data-feed-url={feedUrl}");
+    expect(page).toContain("data-canonical-url={canonicalShowcaseUrl}");
+    expect(page).toContain("initShowcase(root)");
+    expect(scripts).toContain("fetchShowcaseFeed(");
+    expect(page + scripts).not.toMatch(
+      /SHOWCASE_SCENES|artist-studio|nessundet-bru|botanics|<Splat|playcanvas|innerHTML|set:html/i,
     );
-
-    for (const scene of SHOWCASE_SCENES) {
-      const picture = resolve(process.cwd(), "public/static", scene.folderName, scene.mobilePreviewImage);
-
-      expect(statSync(picture).size).toBeLessThan(200_000);
+    for (const path of ["public/static/artist-studio", "public/static/nessundet-bru", "src/constants/scenes.ts"]) {
+      expect(existsSync(path)).toBe(false);
     }
+  });
+  it("keeps actions outside the player and clears the poster on readiness", () => {
+    const player = page.slice(page.indexOf('id="player"'), page.indexOf('id="rail"'));
+    expect(player).toContain('id="screen"');
+    expect(player).toContain('id="browse"');
+    for (const id of ["share", "fullscreen", "standalone", "browse-toggle"]) {
+      expect(player).not.toContain(`id="${id}"`);
+      expect(page.indexOf(`id="${id}"`)).toBeGreaterThan(page.indexOf('id="rail"'));
+    }
+    expect(page).toMatch(/data-phase="ready"\] .scene-veil\s*\{[^}]*visibility: hidden;[^}]*pointer-events: none;/);
+    expect(page).toContain('aria-live="polite"');
+  });
+  it("supports poster-first loading, responsive geometry and distinct gallery states", () => {
+    expect(scripts).toContain("Explore in 3D");
+    expect(scripts).toContain("IntersectionObserver");
+    expect(scripts).toContain("No scenes published yet");
+    expect(scripts).toContain("Gallery temporarily unavailable");
+    expect(page).toContain("prefers-reduced-motion: reduce");
+    expect(page).toContain("calc(100dvh - var(--nav-height))");
+    expect(page).toContain("calc(100svh - var(--nav-height) - 2rem)");
+    expect(page).toContain('data-state="empty"');
+    expect(page).toContain('data-state="error"');
+  });
+  it("links to the gallery alongside private sharing on the homepage", () => {
+    const share = source("src/components/home/HomeShare.astro");
+    expect(share).toContain('withBase(base, "/showcase/")');
+    expect(share).toContain("Explore the gallery");
+    expect(share).toContain("Scenes stay private until you create a link or publish them in the public gallery.");
   });
 });

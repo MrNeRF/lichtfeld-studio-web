@@ -9,6 +9,7 @@ import SectionKicker from "@/components/home/SectionKicker.astro";
 import { SOFTWARE_APP } from "@/config/site.config";
 import { LICHTFELD_GALLERY_URL, PORTAL_WEB_SPACE } from "@/constants/project";
 import { ANALYTICS_EVENTS } from "@/utils/analytics";
+import { withBase } from "@/utils/navigation";
 
 interface Props {
   /** Base-aware URL of the download page, with a trailing slash. */
@@ -20,7 +21,10 @@ const base = import.meta.env.BASE_URL;
 
 const facts = [
   { title: "Publish from the app", text: "Use File > Publish to Gallery, or upload a file in the browser." },
-  { title: "You decide who sees it", text: "Scenes stay private until you create a link. Links can expire." },
+  {
+    title: "You decide who sees it",
+    text: "Scenes stay private until you create a link or publish them in the public gallery.",
+  },
   { title: "Put it on your own site", text: "Every link has an embed code for a page or a portfolio." },
 ];
 ---
@@ -85,6 +89,7 @@ const facts = [
           >
             Open my scenes
           </a>
+          <a class="home-share__open" href={withBase(base, "/showcase/")}>Explore the gallery</a>
         </div>
       </div>
     </div>

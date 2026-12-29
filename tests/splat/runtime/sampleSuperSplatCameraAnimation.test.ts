@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sampleSuperSplatCameraAnimation } from "@/script/splat/runtime/sampleSuperSplatCameraAnimation";
-import nessundetBruSettings from "@/../public/static/nessundet-bru/settings.json";
+import cameraAnimation from "../../fixtures/camera-animation.json";
 
 function expectSampleCloseTo(
   actual: ReturnType<typeof sampleSuperSplatCameraAnimation>,
@@ -75,8 +75,8 @@ describe("sampleSuperSplatCameraAnimation", () => {
     });
   });
 
-  it("matches the exported Nessundet Bru camera track", () => {
-    const track = nessundetBruSettings.animTracks[0];
+  it("matches the exported camera track at five seconds", () => {
+    const track = cameraAnimation.animTracks[0];
 
     expectSampleCloseTo(
       sampleSuperSplatCameraAnimation(

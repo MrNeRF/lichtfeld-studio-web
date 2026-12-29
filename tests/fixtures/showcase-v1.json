@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "5e9af1b0-04c5-4d68-a349-12adaf27af88",
+      "title": "Old Town, Basel",
+      "description": "A Gaussian splat capture of the old town.",
+      "credit": "LichtFeld Studio",
+      "poster_url": "https://portal.lichtfeld.io/gallery/showcase/5e9af1b0-04c5-4d68-a349-12adaf27af88/poster/?v=0123456789abcdef0123456789abcdef",
+      "poster_width": 1280,
+      "poster_height": 800,
+      "embed_url": "https://portal.lichtfeld.io/gallery/showcase/5e9af1b0-04c5-4d68-a349-12adaf27af88/embed/",
+      "viewer_url": "https://portal.lichtfeld.io/gallery/showcase/5e9af1b0-04c5-4d68-a349-12adaf27af88/",
+      "published_at": "2026-12-29T12:00:00Z",
+      "updated_at": "2026-12-29T12:00:00Z",
+      "format": "licht",
+      "size_bytes": 148291584
+    },
+    {
+      "id": "e99af60b-a866-4a10-a9af-6b6b55f66682",
+      "title": "Lakeside Boathouse",
+      "description": "Late afternoon on Lake Lucerne.\n\nLook closely at the light under the wooden pier.",
+      "credit": "Mira Keller",
+      "poster_url": "https://portal.lichtfeld.io/gallery/showcase/e99af60b-a866-4a10-a9af-6b6b55f66682/poster/?v=23456789abcdef0123456789abcdef01",
+      "poster_width": null,
+      "poster_height": null,
+      "embed_url": "https://portal.lichtfeld.io/gallery/showcase/e99af60b-a866-4a10-a9af-6b6b55f66682/embed/",
+      "viewer_url": "https://portal.lichtfeld.io/gallery/showcase/e99af60b-a866-4a10-a9af-6b6b55f66682/",
+      "published_at": "2026-12-28T12:00:00Z",
+      "updated_at": "2026-12-28T12:00:00Z",
+      "format": "licht",
+      "size_bytes": 82213530
+    },
+    {
+      "id": "fa024577-a922-4af6-9bb6-c0a5011f1539",
+      "title": "The Pottery Workshop",
+      "description": "A quiet corner of the workshop between firings, captured in winter light.",
+      "credit": "Atelier Nord",
+      "poster_url": "https://portal.lichtfeld.io/gallery/showcase/fa024577-a922-4af6-9bb6-c0a5011f1539/poster/?v=456789abcdef0123456789abcdef0123",
+      "poster_width": 1600,
+      "poster_height": 900,
+      "embed_url": "https://portal.lichtfeld.io/gallery/showcase/fa024577-a922-4af6-9bb6-c0a5011f1539/embed/",
+      "viewer_url": "https://portal.lichtfeld.io/gallery/showcase/fa024577-a922-4af6-9bb6-c0a5011f1539/",
+      "published_at": "2026-12-27T12:00:00Z",
+      "updated_at": "2026-12-27T12:00:00Z",
+      "format": "licht",
+      "size_bytes": 115233482
+    }
+  ]
+}
